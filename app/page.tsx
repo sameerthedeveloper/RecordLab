@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LandingPageClient } from "@/components/landing/LandingPageClient";
+import { FREE_LIMIT, PLANS } from "@/lib/billingShared";
 import { FAQS } from "@/lib/landingContent";
 import { ALT_NAMES, BRAND, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -52,9 +53,19 @@ const jsonLd = {
       url: SITE_URL,
       description: SITE_DESCRIPTION,
       applicationCategory: "EducationalApplication",
-      operatingSystem: "Any (web browser, installable PWA on Android, iOS and desktop)",
+      operatingSystem: "Any (web browser, installable PWA on Android and desktop), iOS app",
       browserRequirements: "Requires a modern browser with JavaScript",
-      offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+      offers: [
+        { "@type": "Offer", name: "Free", price: "0", priceCurrency: "INR", description: `Up to ${FREE_LIMIT} cloud records` },
+        ...PLANS.map((p) => ({
+          "@type": "Offer",
+          name: p.name,
+          price: String(p.paise / 100),
+          priceCurrency: "INR",
+          description: p.limit === null ? "Unlimited cloud records" : `Up to ${p.limit} cloud records`,
+          priceSpecification: { "@type": "UnitPriceSpecification", price: String(p.paise / 100), priceCurrency: "INR", referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" } },
+        })),
+      ],
       screenshot: `${SITE_URL}/landing/app-screenshot.webp`,
       image: `${SITE_URL}/opengraph-image.jpg`,
       inLanguage: "en",

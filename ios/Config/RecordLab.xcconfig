@@ -1,0 +1,10 @@
+// Google Sign-In: copy CLIENT_ID and REVERSED_CLIENT_ID from your GoogleService-Info.plist.
+// Leave the placeholders to build without Google sign-in (email sign-in and demo mode still work).
+GOOGLE_CLIENT_ID = placeholder.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.placeholder
+
+// RevenueCat: the public Apple SDK key (starts with appl_) from RevenueCat > Project > API keys.
+// Put the real one in RecordLab.local.xcconfig. Left empty, subscriptions are off and nothing is limited.
+REVENUECAT_API_KEY =
+
+#include? "RecordLab.local.xcconfig"

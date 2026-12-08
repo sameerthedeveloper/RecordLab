@@ -1,7 +1,8 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
-import { useBillingConfig, useSubscription } from "@/lib/billing";
+import { usePlan } from "@/lib/billing";
+import { FREE_LIMIT, levelName, limitOf } from "@/lib/billingShared";
 import { Modal } from "./Modal";
 import { SubscriptionPanel } from "./SubscriptionPanel";
 
@@ -11,19 +12,22 @@ interface UpgradeModalProps {
   onToast: (message: string) => void;
 }
 
-/** Opens when a free account is out of room: the full subscription block, with the reason on top. */
+/** Opens when an account is out of room: the full plan block, with the reason on top. */
 export function UpgradeModal({ open, onClose, onToast }: UpgradeModalProps) {
-  const cfg = useBillingConfig();
-  const sub = useSubscription();
+  const sub = usePlan()?.sub;
+  const level = sub?.plan ?? "free";
+  const limit = limitOf(level);
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={sub ? "You're on Pro" : "Your free records are full"}
+      title={limit === null ? "You're on Pro" : level === "free" ? "Your free records are full" : `Your ${levelName(level)} plan is full`}
       description={
-        sub
+        limit === null
           ? "Unlimited cloud records."
-          : `Free keeps ${cfg?.freeLimit ?? 15} records in the cloud. Go Pro to keep saving, or delete one you no longer need. You can manage your plan any time in Settings > Billing.`
+          : level === "free"
+            ? `Free keeps ${FREE_LIMIT} records in the cloud. Basic keeps 100 and Pro has no limit. Or delete a record you no longer need. Manage your plan any time in Settings › Billing.`
+            : `Basic keeps ${limit} records. Pro has no limit. Or delete a record you no longer need.`
       }
       icon={Sparkles}
       size="md"

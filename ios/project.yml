@@ -1,0 +1,80 @@
+name: RecordLab
+options:
+  bundleIdPrefix: app.recordlab
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/RecordLab.xcconfig
+  Release: Config/RecordLab.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: X4YLQR9NKN
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_PREVIEWS: YES
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    minVersion: 11.0.0
+    maxVersion: 99.0.0
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    minVersion: 8.0.0
+    maxVersion: 99.0.0
+  RevenueCat:
+    url: https://github.com/RevenueCat/purchases-ios-spm
+    minVersion: 5.0.0
+    maxVersion: 99.0.0
+targets:
+  RecordLab:
+    type: application
+    platform: iOS
+    sources:
+      - path: RecordLab
+        excludes:
+          - "**/GoogleService-Info.plist.example"
+    info:
+      path: RecordLab/Info.plist
+      properties:
+        CFBundleDisplayName: Record Lab
+        UILaunchScreen:
+          UIColorName: Slate
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        GIDClientID: $(GOOGLE_CLIENT_ID)
+        RevenueCatAPIKey: $(REVENUECAT_API_KEY)
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [$(GOOGLE_REVERSED_CLIENT_ID)]
+          - CFBundleURLSchemes: [recordlab]
+        ITSAppUsesNonExemptEncryption: false
+        UIUserInterfaceStyle: Light
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mohamedsameer.recordlab
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: GoogleSignIn
+        product: GoogleSignIn
+      - package: RevenueCat
+        product: RevenueCat
+schemes:
+  RecordLab:
+    build:
+      targets:
+        RecordLab: all
+    run:
+      config: Debug
+      storeKitConfiguration: Config/RecordLab.storekit
+    archive:
+      config: Release

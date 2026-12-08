@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAdmin } from "@/lib/server/adminAuth";
 import { adminSdkConfigured } from "@/lib/server/firebaseAdmin";
 import { razorpayKeys, webhookConfigured } from "@/lib/server/razorpay";
+import { revenueCatConfigured } from "@/lib/server/revenuecat";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,5 +16,6 @@ export async function GET(request: Request) {
     testMode: !!keys?.id.startsWith("rzp_test_"),
     webhookSecret: webhookConfigured(),
     adminSdk: adminSdkConfigured(),
+    revenueCat: revenueCatConfigured(),
   });
 }

@@ -10,5 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/`, lastModified: BUILT, changeFrequency: "weekly", priority: 1, alternates: { languages: { en: `${SITE_URL}/`, "x-default": `${SITE_URL}/` } } },
     { url: `${SITE_URL}/editor`, lastModified: BUILT, changeFrequency: "weekly", priority: 0.8, alternates: { languages: { en: `${SITE_URL}/editor`, "x-default": `${SITE_URL}/editor` } } },
     { url: `${SITE_URL}/sitemap`, lastModified: BUILT, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${SITE_URL}/privacy`, lastModified: BUILT, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${SITE_URL}/terms`, lastModified: BUILT, changeFrequency: "yearly", priority: 0.2 },
   ];
 }

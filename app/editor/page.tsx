@@ -15,6 +15,8 @@ import { buildPrintDocumentHTML } from "@/lib/buildPrintHtml";
 import { buildRecordDocx } from "@/lib/buildDocx";
 import type { TerminalImageOptions } from "@/lib/terminalImage";
 import { saveDocument, updateDocument } from "@/lib/firestoreService";
+import { RecordLimitError } from "@/lib/billing";
+import { UpgradeModal } from "@/components/UpgradeModal";
 import { AuthModal } from "@/components/AuthModal";
 import { createFolder, setFolderTemplate, useFolders } from "@/lib/folderService";
 import { applyTemplate, effectiveLayout, isCustomLayout, pairCount, pairIds, pairTitles } from "@/lib/sections";
@@ -29,6 +31,7 @@ import { renderTerminalImage } from "@/lib/terminalImage";
 import type { RlabPayload } from "@/lib/firestoreService";
 import { track } from "@/lib/analytics";
 import { useAuthUser } from "@/lib/authService";
+import { getFirebaseAuth } from "@/lib/firebaseConfig";
 import { hasDriveToken, isDriveLinked, uploadPdfToDrive } from "@/lib/googleDrive";
 import { getUserSettings, saveUserSettings } from "@/lib/userProfile";
 import { collegeGeometry, formatPatch } from "@/lib/recordFormat";
@@ -80,6 +83,7 @@ export default function Home() {
   const [mobilePanel, setMobilePanel] = useState<"inputs" | "preview">("inputs");
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   // A download asked for while signed out; it runs once sign-in completes.
   const [saveAfterAuth, setSaveAfterAuth] = useState(false);
@@ -102,6 +106,36 @@ export default function Home() {
 
   const authUser = useAuthUser();
   const printFrameRef = useRef<HTMLIFrameElement>(null);
+
+  // Arrived from a "Choose Basic/Pro" link (/editor?plans=1): open the plan sheet, signing in first if needed.
+  const [wantPlans, setWantPlans] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("plans") !== "1") return;
+    params.delete("plans");
+    const rest = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+    setWantPlans(true);
+  }, []);
+  useEffect(() => {
+    if (!wantPlans) return;
+    let live = true;
+    getFirebaseAuth()
+      .authStateReady()
+      .then(() => {
+        if (!live) return;
+        if (getFirebaseAuth().currentUser) {
+          setWantPlans(false);
+          setUpgradeOpen(true);
+        } else {
+          setAuthOpen(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [wantPlans, authUser]);
 
   const pages = usePaginatedPages(record);
   // True once the mount effect has had its chance to restore a draft; autosave waits for it so it never overwrites one.
@@ -622,6 +656,10 @@ export default function Home() {
       track("save_cloud");
       return true;
     } catch (error) {
+      if (error instanceof RecordLimitError) {
+        setUpgradeOpen(true);
+        return false;
+      }
       console.error("Cloud save failed:", error);
       const message = error instanceof Error ? error.message : "Unable to save to the cloud. Please try again.";
       showToast(message);
@@ -990,6 +1028,7 @@ export default function Home() {
         onToast={showToast}
       />
 
+      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} onToast={showToast} />
 
       <RunCodeModal
         open={runOpen}

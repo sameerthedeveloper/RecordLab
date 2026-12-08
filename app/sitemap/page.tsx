@@ -11,12 +11,15 @@ export const metadata: Metadata = {
 const PAGES = [
   { href: "/", name: "Home", note: "What Record Lab does, demos, features and FAQ." },
   { href: "/editor", name: "Editor", note: "Write a lab record, run its code, preview the A4 pages and export." },
+  { href: "/privacy", name: "Privacy Policy", note: "What Record Lab collects, who processes it and how to delete it." },
+  { href: "/terms", name: "Terms of Use", note: "How the service and the Free, Basic and Pro plans work." },
 ];
 
 const ON_HOME = [
   { href: "/#see-it", name: "See it", note: "Interactive demos: departments, running code, screenshots, sheet and border." },
   { href: "/#index", name: "Features", note: "Everything the app does, in one list." },
   { href: "/#how", name: "How it works", note: "Three steps from layout to fair copy." },
+  { href: "/#plans", name: "Plans", note: "Free, Basic and Pro, on the web and the iPhone app." },
   { href: "/#faq", name: "Questions", note: "Cost, languages, offline use, data and more." },
 ];
 

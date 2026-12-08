@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, Timestamp } from "firebase/firestore";
 import { Check, CircleAlert, Loader2, Wallet } from "lucide-react";
 import { saveBillingConfig, useBillingConfig } from "@/lib/billing";
-import { DEFAULT_BILLING_CONFIG, formatInr, type BillingConfig } from "@/lib/billingShared";
+import { DEFAULT_BILLING_CONFIG, FREE_LIMIT, formatInr, PLANS, type BillingConfig } from "@/lib/billingShared";
 import { fmtDate } from "@/lib/adminFormat";
 import { getDb, getFirebaseAuth } from "@/lib/firebaseConfig";
 import { useAdmin } from "./AdminProvider";
@@ -16,6 +16,7 @@ interface ServerStatus {
   testMode: boolean;
   webhookSecret: boolean;
   adminSdk: boolean;
+  revenueCat: boolean;
 }
 interface SubRow {
   uid: string;
@@ -34,7 +35,7 @@ const input = "w-full rounded-xl border border-line bg-white p-2.5 text-sm text-
 const label = "mb-1 block text-xs font-semibold text-ink-soft";
 const date = (v: unknown) => (v instanceof Timestamp ? v.toDate() : null);
 
-/** Admin > Billing: switch paid plans on, set the free limit and prices, check the Razorpay setup, see who has paid. */
+/** Admin > Billing: switch paid plans on, check the Razorpay and RevenueCat setup, see who has paid on the web. */
 export function BillingPage() {
   const { me, data } = useAdmin();
   const saved = useBillingConfig();
@@ -94,7 +95,7 @@ export function BillingPage() {
     setMessage(null);
     try {
       await saveBillingConfig(draft, me.uid);
-      setMessage({ ok: true, text: draft.enabled ? "Saved. Paid plans are on: free accounts are now limited." : "Saved. Paid plans are off: everything is free." });
+      setMessage({ ok: true, text: draft.enabled ? "Saved. Plans are on: accounts are limited by their plan." : "Saved. Plans are off on the web: everything is free there." });
     } catch (e) {
       setMessage({ ok: false, text: /permission/i.test(String((e as Error)?.message)) ? "Firestore refused this. Deploy the latest firestore.rules (see docs/billing.md)." : "Couldn't save. Try again." });
     } finally {
@@ -102,7 +103,7 @@ export function BillingPage() {
     }
   }
 
-  const ready = status ? status.razorpayKeys && status.adminSdk : null;
+  const ready = status ? status.razorpayKeys && status.adminSdk && status.revenueCat : null;
   return (
     <>
       <Card title="Paid plans" aside={saved ? (saved.enabled ? "On" : "Off") : undefined}>
@@ -113,30 +114,31 @@ export function BillingPage() {
                 <Wallet className="h-4 w-4" strokeWidth={2} />
               </span>
               <div>
-                <p className="text-sm font-semibold text-ink">Charge for Pro</p>
+                <p className="text-sm font-semibold text-ink">Charge for plans on the web</p>
                 <p className="text-xs leading-relaxed text-ink-soft">
-                  Off: every account is free and unlimited. On: a free account keeps up to the limit below; Pro is unlimited. Nobody&apos;s existing records are deleted.
+                  Off: on the web every account is free and unlimited. On: Free keeps the limit below, Basic and Pro as listed. The iPhone app always applies the limits. Nobody&apos;s existing records are deleted.
                 </p>
-                {draft.enabled && ready === false && <p className="mt-1.5 text-xs font-semibold text-amber-700">Razorpay isn&apos;t fully set up yet (see below). People would hit a limit they can&apos;t pay to lift.</p>}
+                {draft.enabled && ready === false && <p className="mt-1.5 text-xs font-semibold text-amber-700">Razorpay or RevenueCat isn&apos;t fully set up yet (see below). People would hit a limit they can&apos;t pay to lift.</p>}
               </div>
             </div>
-            <Switch checked={draft.enabled} onChange={(v) => setDraft({ ...draft, enabled: v })} label="Charge for Pro" />
+            <Switch checked={draft.enabled} onChange={(v) => setDraft({ ...draft, enabled: v })} label="Charge for plans on the web" />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block">
-              <span className={label}>Free records per account</span>
-              <input type="number" min={1} max={1000} value={draft.freeLimit} onChange={(e) => setDraft({ ...draft, freeLimit: Number(e.target.value) })} className={input} />
-            </label>
-            <label className="block">
-              <span className={label}>Monthly price (₹)</span>
-              <input type="number" min={1} max={10000} step="0.5" value={draft.monthPaise / 100} onChange={(e) => setDraft({ ...draft, monthPaise: Math.round(Number(e.target.value) * 100) })} className={input} />
-            </label>
-            <label className="block">
-              <span className={label}>Yearly price (₹)</span>
-              <input type="number" min={1} max={10000} step="0.5" value={draft.yearPaise / 100} onChange={(e) => setDraft({ ...draft, yearPaise: Math.round(Number(e.target.value) * 100) })} className={input} />
-            </label>
-          </div>
+          <dl className="grid gap-2 text-[13px] sm:grid-cols-3">
+            {[
+              ["Free", `${FREE_LIMIT} records`, "No charge"],
+              ...PLANS.map((p) => [p.name, p.limit === null ? "Unlimited records" : `${p.limit} records`, `${formatInr(p.paise)} per ${p.days} days on the web`]),
+            ].map(([name, limitText, price]) => (
+              <div key={name} className="rounded-xl bg-black/[0.04] px-3 py-2.5">
+                <dt className="text-xs text-ink-soft">{name}</dt>
+                <dd className="mt-0.5 font-semibold text-ink">{limitText}</dd>
+                <dd className="text-xs text-ink-soft">{price}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs leading-relaxed text-ink-soft">
+            Limits and prices are fixed in lib/billingShared.ts so the web and the iPhone app agree. iPhone prices are set in App Store Connect.
+          </p>
 
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => void save()} disabled={!changed || saving} className="ui-primary flex min-h-10 items-center gap-1.5 px-5 text-[13px] font-semibold disabled:opacity-50">
@@ -153,14 +155,15 @@ export function BillingPage() {
         </div>
       </Card>
 
-      <Card title="Razorpay setup" aside={status?.testMode ? "Test mode" : undefined}>
+      <Card title="Razorpay and RevenueCat setup" aside={status?.testMode ? "Test mode" : undefined}>
         <div className="space-y-3 px-5 pb-6 pt-4 sm:px-6">
           {status ? (
-            <dl className="grid gap-2 text-[13px] sm:grid-cols-3">
+            <dl className="grid gap-2 text-[13px] sm:grid-cols-2">
               {[
                 ["API keys", status.razorpayKeys ? (status.testMode ? "Set (test)" : "Set (live)") : "Not set", status.razorpayKeys],
                 ["Server write access", status.adminSdk ? "Set" : "Not set", status.adminSdk],
                 ["Webhook secret", status.webhookSecret ? "Set" : "Not set", status.webhookSecret],
+                ["RevenueCat", status.revenueCat ? "Set" : "Not set", status.revenueCat],
               ].map(([k, v, ok]) => (
                 <div key={String(k)} className="rounded-xl bg-black/[0.04] px-3 py-2.5">
                   <dt className="text-xs text-ink-soft">{k}</dt>
@@ -175,7 +178,7 @@ export function BillingPage() {
             <p className="text-xs text-ink-soft">Checking what the server has…</p>
           )}
           <p className="text-xs leading-relaxed text-ink-soft">
-            Keys are environment variables on the server (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, FIREBASE_SERVICE_ACCOUNT) and are never shown here. The webhook URL is <span className="font-mono">/api/billing/webhook</span>. Steps are in docs/billing.md.
+            Keys are environment variables on the server (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, FIREBASE_SERVICE_ACCOUNT, REVENUECAT_SECRET_KEY, REVENUECAT_PROJECT_ID) and are never shown here. The webhook URL is <span className="font-mono">/api/billing/webhook</span>. Steps are in docs/billing.md.
           </p>
         </div>
       </Card>
@@ -183,17 +186,17 @@ export function BillingPage() {
       <PromoCodes />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Kpi label="Active Pro accounts" value={subs ? active.length : "…"} icon={Wallet} />
+        <Kpi label="Active web plans" value={subs ? active.length : "…"} icon={Wallet} />
         <Kpi label="Collected so far" value={pays ? formatInr(revenue) : "…"} note={pays ? `${pays.length} payment${pays.length === 1 ? "" : "s"}` : undefined} icon={Wallet} />
       </div>
 
-      <Card title="Pro accounts" aside={subs ? `${active.length} active` : undefined}>
+      <Card title="Web plans" aside={subs ? `${active.length} active` : undefined}>
         {loadError ? (
           <Empty>Couldn&apos;t read subscriptions. Deploy the latest firestore.rules (see docs/billing.md), then refresh.</Empty>
         ) : subs === null ? (
           <Empty>Loading…</Empty>
         ) : active.length === 0 ? (
-          <Empty>No one is on Pro yet.</Empty>
+          <Empty>No one has a web plan yet. App Store subscribers are listed in RevenueCat.</Empty>
         ) : (
           <ul className="divide-y divide-line/70 px-2 pb-3 pt-2">
             {active.map((s) => (
@@ -204,7 +207,7 @@ export function BillingPage() {
                   <p className="truncate text-xs text-ink-soft">{people.get(s.uid)?.email ?? s.uid}</p>
                 </div>
                 <p className="shrink-0 text-right text-xs text-ink-soft">
-                  {s.plan === "year" ? "Yearly" : "Monthly"}
+                  {PLANS.find((p) => p.id === s.plan)?.name ?? s.plan}
                   <br />
                   until {fmtDate(s.expiresAt)}
                 </p>

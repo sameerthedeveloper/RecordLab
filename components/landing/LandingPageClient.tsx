@@ -37,6 +37,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { FACULTY_WIRED } from "@/lib/facultyFlag";
+import { AppStoreBadge } from "./AppStoreBadge";
+import { PricingSection } from "./PricingSection";
 
 const index = [
   {
@@ -224,7 +226,7 @@ const steps = [
 /** Parent brand shown in the footer. Swap the name/URL here when the branding is final. */
 const BRAND = { name: "Cogniheim", url: "https://cogniheim.com" };
 
-const TOTAL_PAGES = 7;
+const TOTAL_PAGES = 8;
 
 /* ------------------------------------------------------------------ */
 /* Interactive demos                                                  */
@@ -656,6 +658,7 @@ export function LandingPageClient() {
             <a href="#see-it" className="transition-colors hover:text-accent">See it</a>
             <a href="#index" className="transition-colors hover:text-accent">Features</a>
             <a href="#how" className="transition-colors hover:text-accent">How it works</a>
+            <a href="#plans" className="transition-colors hover:text-accent">Plans</a>
             {FACULTY_WIRED && <a href="#faculty" className="transition-colors hover:text-accent">Faculty</a>}
             <a href="#faq" className="transition-colors hover:text-accent">FAQ</a>
           </nav>
@@ -726,7 +729,7 @@ export function LandingPageClient() {
                 </a>
               </div>
               <ul className="mt-7 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-medium text-ink-soft">
-                {["Free, in your browser", "Any department", "Runs your code", "Works offline"].map((t) => (
+                {["Free to start", "Any department", "Runs your code", "Works offline"].map((t) => (
                   <li key={t} className="flex items-center gap-1.5">
                     <Check className="h-3.5 w-3.5 text-accent" strokeWidth={3} />
                     {t}
@@ -943,6 +946,9 @@ export function LandingPageClient() {
         </div>
       </section>
 
+      {/* ============ PLANS ============ */}
+      <PricingSection label={<PageLabel n={5}>Plans</PageLabel>} />
+
       {/* ============ FACULTY ============ */}
       {FACULTY_WIRED && (
       <section id="faculty" aria-labelledby="faculty-heading" data-reveal-group className="px-5 py-20 sm:py-28">
@@ -1021,7 +1027,7 @@ export function LandingPageClient() {
       <section id="faq" data-reveal-group className="px-5 py-20 sm:py-28">
         <div className="mx-auto w-full max-w-3xl">
           <div data-reveal className="text-center">
-            <PageLabel n={5}>Questions</PageLabel>
+            <PageLabel n={6}>Questions</PageLabel>
             <h2 className="mt-3 font-serif text-4xl font-bold tracking-[-0.02em] sm:text-6xl">Before you start.</h2>
           </div>
           <div className="mt-12 ui-card divide-y divide-line/70 px-5 sm:px-7">
@@ -1044,7 +1050,7 @@ export function LandingPageClient() {
           <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[36rem] max-w-[120%] -translate-x-1/2 rounded-full bg-accent/40 blur-3xl" />
           <div data-reveal className="relative">
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-paper/50">
-              Page {String(6).padStart(2, "0")} / {String(TOTAL_PAGES).padStart(2, "0")} — Get started
+              Page {String(7).padStart(2, "0")} / {String(TOTAL_PAGES).padStart(2, "0")} — Get started
             </p>
           </div>
           <FolderOpen data-reveal className="relative mx-auto mt-6 h-8 w-8 text-accent" strokeWidth={1.75} />
@@ -1052,7 +1058,7 @@ export function LandingPageClient() {
             Stop redoing the fair copy.
           </h2>
           <p data-reveal className="relative mx-auto mt-4 max-w-md text-base text-paper/70 sm:text-lg">
-            Free, runs in your browser, nothing to install.
+            Free to start, in your browser or on your iPhone. 15 records on us, then plans from ₹50.
           </p>
           <Link
             data-reveal
@@ -1062,6 +1068,9 @@ export function LandingPageClient() {
             Open Record Lab
             <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
           </Link>
+          <div data-reveal className="relative mt-5 flex justify-center">
+            <AppStoreBadge tone="light" />
+          </div>
           {FACULTY_WIRED && (
           <p data-reveal className="relative mt-5 text-sm text-paper/60">
             Teach a lab?{" "}
@@ -1077,7 +1086,7 @@ export function LandingPageClient() {
       <section aria-labelledby="credits-heading" data-reveal-group>
         <div className="mx-auto w-full max-w-4xl px-5 py-20 sm:py-28">
           <div data-reveal className="text-center">
-            <PageLabel n={7}>Credits</PageLabel>
+            <PageLabel n={8}>Credits</PageLabel>
             <h2 id="credits-heading" className="mx-auto mt-3 max-w-2xl text-balance font-serif text-4xl font-bold tracking-[-0.02em] sm:text-6xl">
               The people behind Record Lab.
             </h2>
@@ -1145,7 +1154,16 @@ export function LandingPageClient() {
           <div className="max-w-md text-xs leading-relaxed text-paper/60">
             <p className="font-semibold text-paper/85">Record Lab is a {BRAND.name} product.</p>
             <p className="mt-1">Built for lab-record season, in every department.</p>
-            <p className="mt-2">
+            <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 sm:justify-start">
+              <a href="#plans" className="underline-offset-4 hover:text-paper hover:underline">
+                Plans
+              </a>
+              <Link href="/privacy" className="underline-offset-4 hover:text-paper hover:underline">
+                Privacy
+              </Link>
+              <Link href="/terms" className="underline-offset-4 hover:text-paper hover:underline">
+                Terms
+              </Link>
               <Link href="/sitemap" className="underline-offset-4 hover:text-paper hover:underline">
                 Sitemap
               </Link>

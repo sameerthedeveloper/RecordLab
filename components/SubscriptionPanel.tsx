@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, getCountFromServer, query, where } from "firebase/firestore";
-import { Check, Loader2, Ticket } from "lucide-react";
+import { Check, Infinity as InfinityIcon, Loader2, Smartphone, Ticket } from "lucide-react";
 import { useAuthUser } from "@/lib/authService";
-import { CHECKOUT_MESSAGES, startCheckout, useBillingConfig, useSubscription } from "@/lib/billing";
-import { formatInr, PLANS, priceOf, type PlanId } from "@/lib/billingShared";
-import { getDb } from "@/lib/firebaseConfig";
+import { CHECKOUT_MESSAGES, countRecords, loadPlan, startCheckout, usePlan } from "@/lib/billing";
+import { FREE_LIMIT, formatInr, levelName, limitOf, PLANS, rank, type PlanId, type PlanLevel } from "@/lib/billingShared";
 import { PROMO_ERRORS, redeemPromoCode } from "@/lib/promo";
 
 export const fmtDay = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -27,16 +25,33 @@ function Tally({ used, limit }: { used: number; limit: number }) {
   );
 }
 
+/** A bigger allowance (Basic's 100) as one ruled bar. */
+function Meter({ used, limit }: { used: number; limit: number }) {
+  const full = used >= limit;
+  return (
+    <div>
+      <div className="h-2 overflow-hidden rounded-full bg-line/70" role="img" aria-label={`${used} of ${limit} records used`}>
+        <div className={`h-full rounded-full ${full ? "bg-red-600" : "bg-accent"}`} style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
+      </div>
+      <p className="mt-2 font-mono text-xs text-ink-soft">
+        {used} of {limit} records used
+      </p>
+    </div>
+  );
+}
+
 /**
- * Everything about the subscription in one block: the current plan or how full the free plan is, the two plans
- * with Razorpay Checkout, and the promo code field. Lives in Settings > Billing, and in the sheet that opens
- * when a free account runs out of room. `onDone` runs after a payment or code goes through.
+ * Everything about the plan in one block: what the person is on and how full it is, Basic and Pro with Razorpay
+ * Checkout, and the promo code field. The plan itself lives in RevenueCat, so one bought in the iPhone app shows
+ * here too. Lives in Settings > Billing, and in the sheet that opens when an account runs out of room. `onDone`
+ * runs after a payment or code goes through.
  */
 export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: string) => void; onDone?: () => void }) {
   const user = useAuthUser();
-  const cfg = useBillingConfig();
-  const sub = useSubscription();
-  const [plan, setPlan] = useState<PlanId>("year");
+  const status = usePlan();
+  const sub = status?.sub ?? null;
+  const level: PlanLevel = sub?.plan ?? "free";
+  const [plan, setPlan] = useState<PlanId>("pro");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [used, setUsed] = useState<number | null>(null);
@@ -47,8 +62,8 @@ export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: stri
   useEffect(() => {
     if (!user) return;
     let live = true;
-    getCountFromServer(query(collection(getDb(), "documents"), where("userId", "==", user.uid)))
-      .then((s) => live && setUsed(s.data().count))
+    countRecords(user.uid)
+      .then((n) => live && setUsed(n))
       .catch(() => {});
     return () => {
       live = false;
@@ -61,6 +76,7 @@ export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: stri
     setCodeError("");
     try {
       const until = await redeemPromoCode(code);
+      void loadPlan(true);
       onToast(`Code accepted. Pro is on until ${fmtDay(until)}.`);
       setCode("");
       onDone?.();
@@ -76,56 +92,82 @@ export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: stri
     setError("");
     try {
       const until = await startCheckout(plan);
-      onToast(`Pro is on until ${fmtDay(until)}.`);
+      onToast(`${levelName(plan)} is on until ${fmtDay(until)}.`);
       onDone?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
-      if (msg !== "dismissed") setError(CHECKOUT_MESSAGES[msg] ?? "The payment didn't go through. You haven't been charged, or Razorpay will refund it. Try again.");
+      if (msg === "processing") {
+        void loadPlan(true);
+        onToast(CHECKOUT_MESSAGES.processing);
+        onDone?.();
+      } else if (msg !== "dismissed") {
+        setError(CHECKOUT_MESSAGES[msg] ?? "The payment didn't go through. You haven't been charged, or Razorpay will refund it. Try again.");
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  // Someone on Pro doesn't need to see a pay button; it comes back in the last two weeks so they can renew.
-  const endingSoon = !!sub && sub.expiresAt.getTime() - Date.now() < 14 * 86_400_000;
-  const plansOpen = !!cfg?.enabled && (!sub || endingSoon);
-  const month12 = cfg ? cfg.monthPaise * 12 : 0;
-
   if (!user) return <p className="py-6 text-center text-sm text-ink-soft">Sign in to see your plan.</p>;
-  if (!cfg)
+  if (!status)
     return (
       <div className="flex justify-center py-10" role="status">
         <Loader2 className="h-5 w-5 animate-spin text-accent" />
-        <span className="sr-only">Loading plans</span>
+        <span className="sr-only">Loading your plan</span>
       </div>
     );
+
+  // Web plans run 30 days per payment: the buy button comes back in the last week so people can renew early.
+  // An App Store plan renews itself, so only an upgrade is offered on top of it.
+  const endingSoon = !!sub?.expiresAt && sub.store !== "app_store" && sub.expiresAt.getTime() - Date.now() < 7 * 86_400_000;
+  const choices = PLANS.filter((p) => rank(p.id) > rank(level) || (endingSoon && p.id === level));
+  const chosen = choices.find((p) => p.id === plan) ?? choices[choices.length - 1];
+  const limit = limitOf(level);
 
   return (
       <div className="space-y-5">
         {sub ? (
-          <div className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4">
-            <span className="verified-stamp text-xl" role="img" aria-label="Pro">
-              PRO
-              <small>{sub.plan === "year" ? "YEARLY" : "MONTHLY"}</small>
-            </span>
-            <p className="text-sm text-ink">
-              Active until <strong className="font-semibold">{fmtDay(sub.expiresAt)}</strong>
-            </p>
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <div className="flex items-center gap-4">
+              <span className="verified-stamp text-xl" role="img" aria-label={levelName(level)}>
+                {levelName(level).toUpperCase()}
+                <small>{limit === null ? "UNLIMITED" : `${limit} RECORDS`}</small>
+              </span>
+              <p className="text-sm text-ink">
+                {sub.expiresAt ? (
+                  <>
+                    {sub.store === "app_store" ? "Renews" : "Active until"} <strong className="font-semibold">{fmtDay(sub.expiresAt)}</strong>
+                  </>
+                ) : (
+                  "Active"
+                )}
+              </p>
+            </div>
+            {sub.store === "app_store" && (
+              <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-soft">
+                <Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                Bought in the iPhone app. Change or cancel it in Settings › Apple ID › Subscriptions on your iPhone.
+              </p>
+            )}
+            {limit !== null && used !== null && (
+              <div className="mt-4">
+                <Meter used={used} limit={limit} />
+              </div>
+            )}
           </div>
         ) : (
-          used !== null && <Tally used={Math.min(used, cfg.freeLimit)} limit={cfg.freeLimit} />
+          status.enabled && used !== null && <Tally used={Math.min(used, FREE_LIMIT)} limit={FREE_LIMIT} />
         )}
 
-        {!plansOpen && !sub && <p className="text-center text-sm text-ink-soft">Everything is free right now. Nothing to buy.</p>}
+        {!status.enabled && !sub && <p className="text-center text-sm text-ink-soft">Everything is free right now. Nothing to buy.</p>}
 
-        {plansOpen && (
+        {status.enabled && chosen && (
           <>
             <fieldset>
-              <legend className="mb-2 text-xs font-semibold text-ink-soft">{sub ? "Renew early" : "Choose a plan"}</legend>
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Plan">
-                {PLANS.map((p) => {
-                  const active = plan === p.id;
-                  const saving = p.id === "year" ? month12 - cfg.yearPaise : 0;
+              <legend className="mb-2 text-xs font-semibold text-ink-soft">{sub ? (chosen.id === level ? "Renew early" : "Upgrade") : "Choose a plan"}</legend>
+              <div className={`grid gap-2 ${choices.length > 1 ? "sm:grid-cols-2" : ""}`} role="radiogroup" aria-label="Plan">
+                {choices.map((p) => {
+                  const active = chosen.id === p.id;
                   return (
                     <button
                       key={p.id}
@@ -138,13 +180,17 @@ export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: stri
                       }`}
                     >
                       <span className="flex items-center justify-between text-[13px] font-semibold text-ink">
-                        {p.name}
+                        <span className="flex items-center gap-1.5">
+                          {p.name}
+                          {p.limit === null && <InfinityIcon className="h-3.5 w-3.5 text-accent" strokeWidth={2.5} aria-hidden />}
+                        </span>
                         {active && <Check className="h-4 w-4 text-accent" strokeWidth={2.75} />}
                       </span>
-                      <span className="mt-1 block font-serif text-3xl font-bold leading-none tracking-tight text-ink">{formatInr(priceOf(cfg, p.id))}</span>
-                      <span className="mt-2 block text-xs leading-snug text-ink-soft">
-                        {saving > 0 ? `Saves ${formatInr(saving)} against 12 months` : p.blurb}
+                      <span className="mt-1 block font-serif text-3xl font-bold leading-none tracking-tight text-ink">
+                        {formatInr(p.paise)}
+                        <span className="ml-1 font-sans text-xs font-medium tracking-normal text-ink-soft">/ {p.days} days</span>
                       </span>
+                      <span className="mt-2 block text-xs leading-snug text-ink-soft">{p.blurb}</span>
                     </button>
                   );
                 })}
@@ -160,9 +206,9 @@ export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: stri
             <div>
               <button type="button" onClick={() => void pay()} disabled={busy} className="ui-primary flex min-h-11 w-full items-center justify-center gap-2 px-4 text-sm font-semibold disabled:opacity-60">
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                Pay {formatInr(priceOf(cfg, plan))} with Razorpay
+                Pay {formatInr(chosen.paise)} with Razorpay
               </button>
-              <p className="mt-2 text-center text-xs text-ink-soft">UPI, cards and netbanking. One payment, no auto-renewal.</p>
+              <p className="mt-2 text-center text-xs text-ink-soft">UPI, cards and netbanking. One payment for {chosen.days} days, no auto-renewal. Works in the iPhone app too.</p>
             </div>
           </>
         )}

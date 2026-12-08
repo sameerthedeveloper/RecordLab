@@ -1,0 +1,5 @@
+RecordLab.local.xcconfig
+RecordLab/GoogleService-Info.plist
+*.xcodeproj
+build/
+DerivedData/

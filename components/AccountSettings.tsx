@@ -11,8 +11,11 @@ import {
   updateDisplayName,
   useAuthUser,
 } from "@/lib/authService";
+import { usePlan } from "@/lib/billing";
+import { FREE_LIMIT, levelName, limitOf } from "@/lib/billingShared";
 import { AccountDanger } from "./AccountDanger";
 import { AuthModal } from "./AuthModal";
+import { ProBadge } from "./ProSeal";
 import { PuterLinkButton } from "./PuterLinkButton";
 import { SharedLinks } from "./SharedLinks";
 
@@ -20,6 +23,8 @@ interface AccountSettingsProps {
   onToast: (message: string) => void;
   /** Rendered right after the user's own details (profile, name), before password and the rest. */
   afterDetails?: React.ReactNode;
+  /** Opens Settings > Billing. */
+  onOpenBilling?: () => void;
 }
 
 const field =
@@ -32,7 +37,33 @@ const primary =
   "rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-50";
 
 /** The Account tab of Settings: profile, display name, password, Puter link and sign out. */
-export function AccountSettings({ onToast, afterDetails }: AccountSettingsProps) {
+/** One line about the plan, with a way into Settings > Billing. Hidden while plans are off and the person has no plan. */
+function PlanSummary({ onOpenBilling }: { onOpenBilling?: () => void }) {
+  const status = usePlan();
+  const sub = status?.sub;
+  if (!onOpenBilling || !status || (!status.enabled && !sub)) return null;
+  const level = sub?.plan ?? "free";
+  const limit = limitOf(level);
+  const until = sub?.expiresAt ? ` until ${sub.expiresAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : "";
+  return (
+    <section>
+      <h3 className={heading}>Plan</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
+        <div>
+          <p className="text-sm font-semibold text-ink">{sub ? `Record Lab ${levelName(level)}` : "Free plan"}</p>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            {sub ? `${limit === null ? "Unlimited" : `Up to ${limit}`} cloud records${until}.` : `Up to ${FREE_LIMIT} records in the cloud.`}
+          </p>
+        </div>
+        <button type="button" onClick={onOpenBilling} className={secondary}>
+          {sub ? "Manage plan" : "Upgrade or redeem a code"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function AccountSettings({ onToast, afterDetails, onOpenBilling }: AccountSettingsProps) {
   const user = useAuthUser();
   const [authOpen, setAuthOpen] = useState(false);
   const [name, setName] = useState<string | null>(null);
@@ -155,6 +186,7 @@ export function AccountSettings({ onToast, afterDetails }: AccountSettingsProps)
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 font-serif text-lg font-bold text-ink">
             <span className="truncate">{displayName || "Your account"}</span>
+            <ProBadge size={20} />
           </p>
           <p className="truncate text-sm text-ink-soft">{user.email}</p>
           <p className="mt-1 text-[11px] text-ink-soft/70">
@@ -177,6 +209,8 @@ export function AccountSettings({ onToast, afterDetails }: AccountSettingsProps)
           </button>
         </form>
       </section>
+
+      <PlanSummary onOpenBilling={onOpenBilling} />
 
       {afterDetails}
 

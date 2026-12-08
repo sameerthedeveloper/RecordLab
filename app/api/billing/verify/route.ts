@@ -6,7 +6,7 @@ import { verifyUser } from "@/lib/server/userAuth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** The browser's "I paid": checks Razorpay's signature, then turns the payment into subscription time. */
+/** The browser's "I paid": checks Razorpay's signature, then turns the payment into plan time in RevenueCat. */
 export async function POST(request: Request) {
   const user = await verifyUser(request);
   if (!user) return NextResponse.json({ error: "sign_in" }, { status: 401 });
@@ -28,6 +28,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ plan: sub.plan, expiresAt: sub.expiresAt.toISOString() });
   } catch (e) {
     const code = e instanceof Error ? e.message : "";
-    return NextResponse.json({ error: code === "order_not_paid" ? "not_paid" : "failed" }, { status: code === "order_not_paid" ? 409 : 500 });
+    if (code === "order_not_paid") return NextResponse.json({ error: "not_paid" }, { status: 409 });
+    // "processing": the webhook is crediting this same payment right now; the plan appears within moments.
+    return NextResponse.json({ error: code === "processing" ? "processing" : "failed" }, { status: code === "processing" ? 202 : 500 });
   }
 }

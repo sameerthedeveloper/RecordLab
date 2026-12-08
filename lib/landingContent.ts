@@ -11,7 +11,15 @@ const ALL_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Is it really free?",
-    a: "Yes. Record Lab runs in your browser, there is nothing to install, no payment step and no ads.",
+    a: "Yes, to start. Every feature is free and there are no ads. A free account keeps up to 15 records in the cloud. For more, Basic (₹50 a month) keeps 100 and Pro (₹100 a month) has no limit. Records you already have are never removed.",
+  },
+  {
+    q: "What do Basic and Pro add?",
+    a: "Room, nothing else. Running code, AI drafting, PDF and Word export, printing and share links are in every plan. Basic keeps up to 100 cloud records and Pro is unlimited. On the web you pay through Razorpay (UPI, cards or netbanking) for 30 days at a time, with no auto-renewal. In the iPhone app it is a monthly subscription billed by Apple.",
+  },
+  {
+    q: "Is there an iPhone app?",
+    a: "Yes. Record Lab for iPhone has the same editor, layouts and exports. Sign in with the same account and your records and plan are there too: a plan bought on the web works in the app, and one bought in the app works on the web.",
   },
   {
     q: "Is it only for computer science?",

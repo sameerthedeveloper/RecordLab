@@ -1,6 +1,13 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { BillingPage } from "@/components/admin/BillingPage";
 
-// Billing is unwired (see docs/billing.md). components/admin/BillingPage.tsx is kept for rewiring.
+export const metadata: Metadata = { title: "Billing · Record Lab admin" };
+
 export default function Page() {
-  redirect("/admin");
+  return (
+    <Suspense>
+      <BillingPage />
+    </Suspense>
+  );
 }
