@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, doc, getCountFromServer, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
+import { collection, doc, getCountFromServer, getDoc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { useAuthUser } from "./authService";
 import { DEFAULT_BILLING_CONFIG, FREE_LIMIT, limitOf, planInfo, sanitizeBillingConfig, type BillingConfig, type PlanId, type PlanLevel, type Subscription } from "./billingShared";
 import { getDb, getFirebaseAuth } from "./firebaseConfig";
+import { readWebPlan, revenueCatWebEnabled } from "./revenuecatWeb";
 
 const configRef = () => doc(getDb(), "config", "billing");
 
@@ -48,9 +49,27 @@ export interface PlanStatus {
   unknown?: boolean;
 }
 
+/** With the Web SDK: the plan straight from RevenueCat, the on/off switch from Firestore. */
+async function fetchPlanFromRevenueCat(uid: string): Promise<PlanStatus> {
+  const [cfg, sub] = await Promise.all([
+    getDoc(configRef())
+      .then((s) => (s.exists() ? sanitizeBillingConfig(s.data()) : DEFAULT_BILLING_CONFIG))
+      .catch(() => DEFAULT_BILLING_CONFIG),
+    readWebPlan(uid),
+  ]);
+  return { enabled: cfg.enabled, sub };
+}
+
 async function fetchPlan(): Promise<PlanStatus> {
   const user = getFirebaseAuth().currentUser;
   if (!user) return { enabled: false, sub: null };
+  if (revenueCatWebEnabled) {
+    try {
+      return await fetchPlanFromRevenueCat(user.uid);
+    } catch {
+      // RevenueCat unreachable from the browser: ask the server instead.
+    }
+  }
   const res = await fetch("/api/billing/plan", { headers: { Authorization: `Bearer ${await user.getIdToken()}` }, cache: "no-store" });
   if (!res.ok) return { enabled: false, sub: null, unknown: true };
   const b = (await res.json()) as { enabled?: boolean; unknown?: boolean; plan?: { plan: PlanId; expiresAt: string | null; store: Subscription["store"] } | null };

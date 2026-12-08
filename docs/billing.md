@@ -7,7 +7,7 @@
   - Web: one-time Razorpay payment of ₹50 (Basic) or ₹100 (Pro) for 30 days. The server grants the same entitlement in RevenueCat, so it works in the app too. Paying again adds 30 days to the end.
 - Limits and prices are fixed in `lib/billingShared.ts` (web) and `SubscriptionStore.Plan` (iOS). Keep them in step with App Store Connect.
 - Admin > Billing has one switch, **Charge for plans on the web** (stored at `config/billing`, on when missing). Off: the web is free and unlimited.
-- The web limit is checked in the browser (`assertCanCreateRecord` in `lib/billing.ts`), because Firestore rules cannot count documents. It reads the plan from `/api/billing/plan`, which asks RevenueCat.
+- The web limit is checked in the browser (`assertCanCreateRecord` in `lib/billing.ts`), because Firestore rules cannot count documents. It reads the plan with the RevenueCat Web SDK (`lib/revenuecatWeb.ts`, customer id = Firebase uid) when `NEXT_PUBLIC_REVENUECAT_WEB_KEY` is set, otherwise from `/api/billing/plan`, which asks RevenueCat on the server. Payments stay on Razorpay; the SDK only reads.
 
 ## Setup (once)
 1. `firebase deploy --only firestore:rules` (adds `config/billing`, `subscriptions`, `payments`, `promoCodes`).
@@ -19,6 +19,7 @@
    FIREBASE_SERVICE_ACCOUNT={"type":"service_account",...}
    REVENUECAT_SECRET_KEY=sk_xxx        # v2 secret key with "Customer information: read & write"
    REVENUECAT_PROJECT_ID=proj084c4425
+   NEXT_PUBLIC_REVENUECAT_WEB_KEY=test_xxx   # public key for the Web SDK: Test Store test_… now, Web Billing rcb_… later. Never sk_…
    NEXT_PUBLIC_APP_STORE_URL=https://apps.apple.com/app/idXXXXXXXXXX   # once the app is approved
    ```
 3. Razorpay > Settings > Webhooks: URL `https://<your-domain>/api/billing/webhook`, events **payment.captured** and **order.paid**, secret = `RAZORPAY_WEBHOOK_SECRET`.
@@ -31,7 +32,7 @@
 4. `subscriptions/<uid>` keeps a copy of web plans for Admin > Billing. App Store subscribers are listed in the RevenueCat dashboard.
 
 ## Files
-`lib/billingShared.ts` (plans, limits, prices) · `lib/billing.ts` (browser: plan, limit check, checkout) · `lib/server/{razorpay,revenuecat,billing,firebaseAdmin}.ts` · `app/api/billing/*` · `components/SubscriptionPanel.tsx` · `components/UpgradeModal.tsx` · `components/admin/BillingPage.tsx` · `components/landing/PricingSection.tsx` · `app/privacy`, `app/terms`.
+`lib/billingShared.ts` (plans, limits, prices) · `lib/billing.ts` (browser: plan, limit check, checkout) · `lib/revenuecatWeb.ts` (Web SDK plan read) · `lib/server/{razorpay,revenuecat,billing,firebaseAdmin}.ts` · `app/api/billing/*` · `components/SubscriptionPanel.tsx` · `components/UpgradeModal.tsx` · `components/admin/BillingPage.tsx` · `components/landing/PricingSection.tsx` · `app/privacy`, `app/terms`.
 
 ## Faculty switch
 Admin > Faculty > **Let faculty sign in**. Off: `/faculty` shows a pause notice to everyone (even signed out), and the rules refuse faculty creating classes, editing experiments, reviewing, or reading submitted records. Students, records and submissions are untouched; turning it on restores everything. Stored at `config/app`.
