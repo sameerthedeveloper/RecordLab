@@ -84,6 +84,7 @@ export default function Home() {
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeReason, setUpgradeReason] = useState<"full" | "browse">("full");
   const [authOpen, setAuthOpen] = useState(false);
   // A download asked for while signed out; it runs once sign-in completes.
   const [saveAfterAuth, setSaveAfterAuth] = useState(false);
@@ -126,6 +127,7 @@ export default function Home() {
         if (!live) return;
         if (getFirebaseAuth().currentUser) {
           setWantPlans(false);
+          setUpgradeReason("browse");
           setUpgradeOpen(true);
         } else {
           setAuthOpen(true);
@@ -657,6 +659,7 @@ export default function Home() {
       return true;
     } catch (error) {
       if (error instanceof RecordLimitError) {
+        setUpgradeReason("full");
         setUpgradeOpen(true);
         return false;
       }
@@ -1028,7 +1031,7 @@ export default function Home() {
         onToast={showToast}
       />
 
-      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} onToast={showToast} />
+      <UpgradeModal open={upgradeOpen} reason={upgradeReason} onClose={() => setUpgradeOpen(false)} onToast={showToast} />
 
       <RunCodeModal
         open={runOpen}

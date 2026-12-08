@@ -36,7 +36,10 @@ interface ActiveEntitlement {
 async function activeEntitlements(uid: string): Promise<ActiveEntitlement[]> {
   const res = await rc(`${customerPath(uid)}/active_entitlements`);
   if (res.status === 404) return [];
-  if (!res.ok) throw new Error(`revenuecat_${res.status}`);
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null)) as { type?: string; message?: string } | null;
+    throw new Error(`revenuecat_${res.status}${detail?.type ? `: ${detail.type}` : ""}${detail?.message ? ` (${detail.message.slice(0, 160)})` : ""}`);
+  }
   const body = (await res.json()) as { items?: ActiveEntitlement[] };
   return body.items ?? [];
 }

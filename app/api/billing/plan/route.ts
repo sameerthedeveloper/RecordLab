@@ -22,7 +22,10 @@ export async function GET(request: Request) {
       enabled: cfg.enabled,
       plan: sub ? { plan: sub.plan, expiresAt: sub.expiresAt?.toISOString() ?? null, store: sub.store } : null,
     });
-  } catch {
-    return NextResponse.json({ enabled: cfg.enabled, plan: null, unknown: true });
+  } catch (e) {
+    // e.g. "revenuecat_401" (bad key), "revenuecat_403" (key lacks Customer information read), "revenuecat_404" (wrong project id).
+    const reason = e instanceof Error ? e.message : "revenuecat_failed";
+    console.error("RevenueCat plan read failed:", reason);
+    return NextResponse.json({ enabled: cfg.enabled, plan: null, unknown: true, reason });
   }
 }
