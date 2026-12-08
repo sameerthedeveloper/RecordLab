@@ -1,9 +1,9 @@
 import { randomInt } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { DEFAULT_BILLING_CONFIG, PLANS, planInfo, sanitizeBillingConfig, type BillingConfig, type PlanId } from "../billingShared";
+import { DEFAULT_BILLING_CONFIG, PLANS, planInfo, rank, sanitizeBillingConfig, type BillingConfig, type PlanId, type Subscription } from "../billingShared";
 import { getAdminDb } from "./firebaseAdmin";
 import { fetchOrder, type RazorpayOrder } from "./razorpay";
-import { entitlementEnd, grantPlan } from "./revenuecat";
+import { grantPlan, revenueCatConfigured } from "./revenuecat";
 
 export const isPlan = (v: unknown): v is PlanId => PLANS.some((p) => p.id === v);
 
@@ -17,12 +17,71 @@ export async function readBillingConfig(): Promise<BillingConfig> {
 
 export const amountFor = (plan: PlanId) => planInfo(plan).paise;
 
-/** Adds `days` of `plan` in RevenueCat: from its current end if still running, else from now (renewals stack, never overlap). */
-async function extendPlan(uid: string, plan: PlanId, days: number): Promise<Date> {
-  const current = await entitlementEnd(uid, plan);
+type Ends = Partial<Record<PlanId, Date>>;
+
+/** When each plan ends for `uid`, from subscriptions/<uid>. Older docs only hold the single plan + expiresAt. */
+async function planEnds(uid: string): Promise<Ends> {
+  const db = getAdminDb();
+  if (!db) throw new Error("admin_sdk_missing");
+  const d = (await db.doc(`subscriptions/${uid}`).get()).data();
+  if (!d) return {};
+  const ends: Ends = {};
+  const raw = (d.ends ?? {}) as Record<string, Timestamp | undefined>;
+  for (const p of PLANS) if (raw[p.id]) ends[p.id] = raw[p.id]!.toDate();
+  if (isPlan(d.plan) && d.expiresAt && !ends[d.plan]) ends[d.plan] = (d.expiresAt as Timestamp).toDate();
+  return ends;
+}
+
+/** The best plan still running among `ends`, or null. */
+function bestRunning(ends: Ends): { plan: PlanId; expiresAt: Date } | null {
+  const now = Date.now();
+  let best: { plan: PlanId; expiresAt: Date } | null = null;
+  for (const p of PLANS) {
+    const end = ends[p.id];
+    if (end && end.getTime() > now && (!best || rank(p.id) > rank(best.plan))) best = { plan: p.id, expiresAt: end };
+  }
+  return best;
+}
+
+/**
+ * The person's plan right now. Firestore (subscriptions/<uid>, written only by this server) is the source of
+ * truth; RevenueCat only gets a copy for analytics.
+ */
+export async function readSubscription(uid: string): Promise<Subscription | null> {
+  const best = bestRunning(await planEnds(uid));
+  return best ? { ...best, store: "web" } : null;
+}
+
+/** Copies a grant to RevenueCat for analytics. Never fails the payment: errors are only logged. */
+async function mirrorToRevenueCat(uid: string, plan: PlanId, expiresAt: Date): Promise<void> {
+  if (!revenueCatConfigured()) return;
+  try {
+    await grantPlan(uid, plan, expiresAt);
+  } catch (e) {
+    console.warn("RevenueCat mirror skipped:", e instanceof Error ? e.message : e);
+  }
+}
+
+/**
+ * Adds `days` of `plan`: from its current end if still running, else from now (renewals stack, never overlap).
+ * Writes subscriptions/<uid> (the source of truth), then mirrors to RevenueCat.
+ */
+async function extendPlan(uid: string, plan: PlanId, days: number, extra: Record<string, unknown>): Promise<Date> {
+  const db = getAdminDb();
+  if (!db) throw new Error("admin_sdk_missing");
+  const ends = await planEnds(uid);
+  const current = ends[plan];
   const from = current && current.getTime() > Date.now() ? current : new Date();
   const expiresAt = new Date(Math.min(from.getTime() + days * 86_400_000, 8.64e15));
-  await grantPlan(uid, plan, expiresAt);
+  ends[plan] = expiresAt;
+  const best = bestRunning(ends) ?? { plan, expiresAt };
+  const endsTs: Record<string, Timestamp> = {};
+  for (const [k, v] of Object.entries(ends)) if (v) endsTs[k] = Timestamp.fromDate(v);
+  await db.doc(`subscriptions/${uid}`).set(
+    { ...extra, plan: best.plan, expiresAt: Timestamp.fromDate(best.expiresAt), ends: endsTs, updatedAt: FieldValue.serverTimestamp() },
+    { merge: true }
+  );
+  await mirrorToRevenueCat(uid, plan, expiresAt);
   return expiresAt;
 }
 
@@ -38,7 +97,7 @@ async function awaitClaim(ref: FirebaseFirestore.DocumentReference): Promise<{ p
 }
 
 /**
- * Turns a paid Razorpay order into plan time in RevenueCat. Safe to call twice for the same payment (the browser
+ * Turns a paid Razorpay order into plan time. Safe to call twice for the same payment (the browser
  * confirming and the webhook arriving both do): the first caller claims payments/<id> in a transaction and does
  * the grant; a second caller waits for that result instead of granting again. If the grant fails the claim is
  * released, so the webhook's retry can finish the job.
@@ -66,12 +125,8 @@ export async function activateOrder(orderId: string, paymentId: string): Promise
   }
 
   try {
-    const expiresAt = await extendPlan(uid, plan, planInfo(plan).days);
+    const expiresAt = await extendPlan(uid, plan, planInfo(plan).days, { source: "razorpay", lastPaymentId: paymentId });
     await payRef.update({ status: "done", expiresAt: Timestamp.fromDate(expiresAt) });
-    await db.doc(`subscriptions/${uid}`).set(
-      { plan, expiresAt: Timestamp.fromDate(expiresAt), source: "razorpay", lastPaymentId: paymentId, updatedAt: FieldValue.serverTimestamp() },
-      { merge: true }
-    );
     return { uid, plan, expiresAt, fresh: true };
   } catch (e) {
     await payRef.delete().catch(() => {});
@@ -99,7 +154,7 @@ export function newCode(): string {
 /**
  * Redeems an admin-issued promo code: it must exist, be unused, still inside its redeem-by date, and have been
  * issued to the caller's own email address. Marks it used in a transaction (so it works once), then adds the
- * code's days of Pro in RevenueCat. If that grant fails, the code is released again.
+ * code's days of Pro. If that grant fails, the code is released again.
  */
 export async function redeemPromo(code: string, uid: string, email: string | null): Promise<{ plan: PlanId; expiresAt: Date }> {
   const db = getAdminDb();
@@ -115,11 +170,7 @@ export async function redeemPromo(code: string, uid: string, email: string | nul
     return Number(d.days);
   });
   try {
-    const expiresAt = await extendPlan(uid, "pro", days);
-    await db.doc(`subscriptions/${uid}`).set(
-      { plan: "pro", expiresAt: Timestamp.fromDate(expiresAt), source: "promo", lastPromoCode: code, updatedAt: FieldValue.serverTimestamp() },
-      { merge: true }
-    );
+    const expiresAt = await extendPlan(uid, "pro", days, { source: "promo", lastPromoCode: code });
     return { plan: "pro", expiresAt };
   } catch (e) {
     await codeRef.update({ redeemedAt: FieldValue.delete(), redeemedBy: FieldValue.delete() }).catch(() => {});

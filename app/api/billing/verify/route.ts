@@ -6,7 +6,7 @@ import { verifyUser } from "@/lib/server/userAuth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** The browser's "I paid": checks Razorpay's signature, then turns the payment into plan time in RevenueCat. */
+/** The browser's "I paid": checks Razorpay's signature, then turns the payment into plan time. */
 export async function POST(request: Request) {
   const user = await verifyUser(request);
   if (!user) return NextResponse.json({ error: "sign_in" }, { status: 401 });

@@ -5,7 +5,6 @@ import { collection, doc, getCountFromServer, getDoc, onSnapshot, query, serverT
 import { useAuthUser } from "./authService";
 import { DEFAULT_BILLING_CONFIG, FREE_LIMIT, limitOf, planInfo, sanitizeBillingConfig, type BillingConfig, type PlanId, type PlanLevel, type Subscription } from "./billingShared";
 import { getDb, getFirebaseAuth } from "./firebaseConfig";
-import { readWebPlan, revenueCatWebEnabled } from "./revenuecatWeb";
 
 const configRef = () => doc(getDb(), "config", "billing");
 
@@ -42,34 +41,16 @@ export async function saveBillingConfig(next: BillingConfig, adminUid: string): 
 /* ----------------------------------------------------------- plan status */
 
 export interface PlanStatus {
-  /** Plans switched on (server has RevenueCat and the admin switch is on). */
+  /** Plans switched on (server is set up and the admin switch is on). */
   enabled: boolean;
   sub: Subscription | null;
-  /** RevenueCat couldn't be reached: treat as unknown, never block on it. */
+  /** The plan couldn't be read: treat as unknown, never block on it. */
   unknown?: boolean;
-}
-
-/** With the Web SDK: the plan straight from RevenueCat, the on/off switch from Firestore. */
-async function fetchPlanFromRevenueCat(uid: string): Promise<PlanStatus> {
-  const [cfg, sub] = await Promise.all([
-    getDoc(configRef())
-      .then((s) => (s.exists() ? sanitizeBillingConfig(s.data()) : DEFAULT_BILLING_CONFIG))
-      .catch(() => DEFAULT_BILLING_CONFIG),
-    readWebPlan(uid),
-  ]);
-  return { enabled: cfg.enabled, sub };
 }
 
 async function fetchPlan(): Promise<PlanStatus> {
   const user = getFirebaseAuth().currentUser;
   if (!user) return { enabled: false, sub: null };
-  if (revenueCatWebEnabled) {
-    try {
-      return await fetchPlanFromRevenueCat(user.uid);
-    } catch {
-      // RevenueCat unreachable from the browser: ask the server instead.
-    }
-  }
   const res = await fetch("/api/billing/plan", { headers: { Authorization: `Bearer ${await user.getIdToken()}` }, cache: "no-store" });
   if (!res.ok) return { enabled: false, sub: null, unknown: true };
   const b = (await res.json()) as { enabled?: boolean; unknown?: boolean; plan?: { plan: PlanId; expiresAt: string | null; store: Subscription["store"] } | null };

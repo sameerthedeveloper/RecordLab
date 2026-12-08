@@ -103,7 +103,7 @@ export function BillingPage() {
     }
   }
 
-  const ready = status ? status.razorpayKeys && status.adminSdk && status.revenueCat : null;
+  const ready = status ? status.razorpayKeys && status.adminSdk : null;
   return (
     <>
       <Card title="Paid plans" aside={saved ? (saved.enabled ? "On" : "Off") : undefined}>
@@ -118,7 +118,7 @@ export function BillingPage() {
                 <p className="text-xs leading-relaxed text-ink-soft">
                   Off: on the web every account is free and unlimited. On: Free keeps the limit below, Basic and Pro as listed. The iPhone app always applies the limits. Nobody&apos;s existing records are deleted.
                 </p>
-                {draft.enabled && ready === false && <p className="mt-1.5 text-xs font-semibold text-amber-700">Razorpay or RevenueCat isn&apos;t fully set up yet (see below). People would hit a limit they can&apos;t pay to lift.</p>}
+                {draft.enabled && ready === false && <p className="mt-1.5 text-xs font-semibold text-amber-700">Razorpay or the Firebase Admin SDK isn&apos;t set up yet (see below). People would hit a limit they can&apos;t pay to lift.</p>}
               </div>
             </div>
             <Switch checked={draft.enabled} onChange={(v) => setDraft({ ...draft, enabled: v })} label="Charge for plans on the web" />
@@ -163,7 +163,7 @@ export function BillingPage() {
                 ["API keys", status.razorpayKeys ? (status.testMode ? "Set (test)" : "Set (live)") : "Not set", status.razorpayKeys],
                 ["Server write access", status.adminSdk ? "Set" : "Not set", status.adminSdk],
                 ["Webhook secret", status.webhookSecret ? "Set" : "Not set", status.webhookSecret],
-                ["RevenueCat", status.revenueCat ? "Set" : "Not set", status.revenueCat],
+                ["RevenueCat (analytics, optional)", status.revenueCat ? "Set" : "Not set", status.revenueCat],
               ].map(([k, v, ok]) => (
                 <div key={String(k)} className="rounded-xl bg-black/[0.04] px-3 py-2.5">
                   <dt className="text-xs text-ink-soft">{k}</dt>

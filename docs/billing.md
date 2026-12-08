@@ -2,12 +2,13 @@
 
 ## What it does
 - **Free**: up to 15 cloud records. **Basic**: up to 100. **Pro**: unlimited. Every feature is in every plan; existing records are never deleted, a full account just can't save new ones.
-- **One plan, both stores.** The plan lives in **RevenueCat** as the entitlement `basic` or `pro` on the person's Firebase uid.
-  - iPhone app: auto-renewing monthly subscriptions bought through Apple (RevenueCat SDK, `ios/RecordLab/Services/SubscriptionStore.swift`).
-  - Web: one-time Razorpay payment of ₹50 (Basic) or ₹100 (Pro) for 30 days. The server grants the same entitlement in RevenueCat, so it works in the app too. Paying again adds 30 days to the end.
+- **Firestore holds the web plan.** `subscriptions/<uid>` (written only by the server) is the source of truth: `ends.basic` / `ends.pro` per plan, plus `plan` / `expiresAt` for the best one running. `/api/billing/plan` reads it.
+  - Web: one-time Razorpay payment of ₹50 (Basic) or ₹100 (Pro) for 30 days. Paying again adds 30 days to the end.
+  - **RevenueCat is analytics only.** After a payment or promo code the server copies the grant to RevenueCat (entitlement on the Firebase uid) if `REVENUECAT_SECRET_KEY` is set. A failed copy is logged and never blocks the payment.
+  - iPhone app: subscriptions bought through Apple stay in RevenueCat (`ios/RecordLab/Services/SubscriptionStore.swift`); the web does not read them.
 - Limits and prices are fixed in `lib/billingShared.ts` (web) and `SubscriptionStore.Plan` (iOS). Keep them in step with App Store Connect.
 - Admin > Billing has one switch, **Charge for plans on the web** (stored at `config/billing`, on when missing). Off: the web is free and unlimited.
-- The web limit is checked in the browser (`assertCanCreateRecord` in `lib/billing.ts`), because Firestore rules cannot count documents. It reads the plan with the RevenueCat Web SDK (`lib/revenuecatWeb.ts`, customer id = Firebase uid) when `NEXT_PUBLIC_REVENUECAT_WEB_KEY` is set, otherwise from `/api/billing/plan`, which asks RevenueCat on the server. Payments stay on Razorpay; the SDK only reads.
+- The web limit is checked in the browser (`assertCanCreateRecord` in `lib/billing.ts`), because Firestore rules cannot count documents. It asks `/api/billing/plan`.
 
 ## Setup (once)
 1. `firebase deploy --only firestore:rules` (adds `config/billing`, `subscriptions`, `payments`, `promoCodes`).
@@ -17,10 +18,9 @@
    RAZORPAY_KEY_SECRET=xxx
    RAZORPAY_WEBHOOK_SECRET=xxx
    FIREBASE_SERVICE_ACCOUNT={"type":"service_account",...}
-   REVENUECAT_SECRET_KEY=sk_xxx        # v2 secret key with "Customer information: read & write"
+   REVENUECAT_SECRET_KEY=sk_xxx        # optional, analytics copy: v2 secret key with "Customer information: read & write"
    REVENUECAT_PROJECT_ID=proj084c4425
-   NEXT_PUBLIC_REVENUECAT_WEB_KEY=test_xxx   # public key for the Web SDK: Test Store test_… now, Web Billing rcb_… later. Never sk_…
-   NEXT_PUBLIC_APP_STORE_URL=https://apps.apple.com/app/idXXXXXXXXXX   # once the app is approved
+      NEXT_PUBLIC_APP_STORE_URL=https://apps.apple.com/app/idXXXXXXXXXX   # once the app is approved
    ```
 3. Razorpay > Settings > Webhooks: URL `https://<your-domain>/api/billing/webhook`, events **payment.captured** and **order.paid**, secret = `RAZORPAY_WEBHOOK_SECRET`.
 4. Admin > Billing shows which of these the server can see.
@@ -32,7 +32,7 @@
 4. `subscriptions/<uid>` keeps a copy of web plans for Admin > Billing. App Store subscribers are listed in the RevenueCat dashboard.
 
 ## Files
-`lib/billingShared.ts` (plans, limits, prices) · `lib/billing.ts` (browser: plan, limit check, checkout) · `lib/revenuecatWeb.ts` (Web SDK plan read) · `lib/server/{razorpay,revenuecat,billing,firebaseAdmin}.ts` · `app/api/billing/*` · `components/SubscriptionPanel.tsx` · `components/UpgradeModal.tsx` · `components/admin/BillingPage.tsx` · `components/landing/PricingSection.tsx` · `app/privacy`, `app/terms`.
+`lib/billingShared.ts` (plans, limits, prices) · `lib/billing.ts` (browser: plan, limit check, checkout) · `lib/server/{razorpay,revenuecat,billing,firebaseAdmin}.ts` · `app/api/billing/*` · `components/SubscriptionPanel.tsx` · `components/UpgradeModal.tsx` · `components/admin/BillingPage.tsx` · `components/landing/PricingSection.tsx` · `app/privacy`, `app/terms`.
 
 ## Faculty switch
 Admin > Faculty > **Let faculty sign in**. Off: `/faculty` shows a pause notice to everyone (even signed out), and the rules refuse faculty creating classes, editing experiments, reviewing, or reading submitted records. Students, records and submissions are untouched; turning it on restores everything. Stored at `config/app`.

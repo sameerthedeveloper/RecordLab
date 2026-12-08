@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { BILLING_WIRED } from "@/lib/billingShared";
 import { normalizeCode, redeemPromo } from "@/lib/server/billing";
 import { adminSdkConfigured } from "@/lib/server/firebaseAdmin";
-import { revenueCatConfigured } from "@/lib/server/revenuecat";
 import { verifyUser } from "@/lib/server/userAuth";
 
 export const runtime = "nodejs";
@@ -15,7 +14,7 @@ export async function POST(request: Request) {
   if (!BILLING_WIRED) return NextResponse.json({ error: "plans_off" }, { status: 410 });
   const user = await verifyUser(request);
   if (!user) return NextResponse.json({ error: "sign_in" }, { status: 401 });
-  if (!adminSdkConfigured() || !revenueCatConfigured()) return NextResponse.json({ error: "not_configured" }, { status: 501 });
+  if (!adminSdkConfigured()) return NextResponse.json({ error: "not_configured" }, { status: 501 });
 
   const body = (await request.json().catch(() => ({}))) as { code?: unknown };
   const code = normalizeCode(typeof body.code === "string" ? body.code : "");
