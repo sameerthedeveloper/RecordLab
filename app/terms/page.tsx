@@ -83,7 +83,10 @@ const sections: LegalSection[] = [
           </a>{" "}
           also applies to the app.
         </p>
-        <p>A plan belongs to your {SITE_NAME} account, so one bought on either the web or the iPhone app works on both once you are signed in.</p>
+        <p>
+          A plan applies where you bought it: a web plan raises your limit on the web, and an iPhone subscription raises it in the iPhone app. Buy the plan where you
+          save most of your records.
+        </p>
         <p>
           <strong>Refunds.</strong> Web payments are for time already made available to you and are not refundable, except where the law requires it or a payment was
           taken twice or in error, which we will put right. Refunds for App Store purchases are handled by Apple at reportaproblem.apple.com.

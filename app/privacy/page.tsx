@@ -82,8 +82,8 @@ const sections: LegalSection[] = [
             <strong>Apple</strong> takes payments in the iPhone app, under your Apple ID and Apple&apos;s privacy policy.
           </li>
           <li>
-            <strong>RevenueCat</strong> keeps track of which plan your account has, from either store, linked to your account ID (not your name or email), so a plan
-            works on both the web and the iPhone app.
+            <strong>RevenueCat</strong> manages subscriptions bought in the iPhone app, and gets a copy of plans bought on the web so we can see how plans are used. It
+            holds your account ID and plan, not your name or email.
           </li>
         </ul>
       </>
