@@ -207,7 +207,7 @@ export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: stri
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 Pay {formatInr(chosen.paise)} with Razorpay
               </button>
-              <p className="mt-2 text-center text-xs text-ink-soft">UPI, cards and netbanking. One payment for {chosen.days} days, no auto-renewal.</p>
+              <p className="mt-2 text-center text-xs text-ink-soft">UPI, cards and netbanking. One payment for {chosen.days} days, no auto-renewal. Works in the iPhone app too.</p>
             </div>
           </>
         )}

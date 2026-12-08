@@ -176,10 +176,10 @@ struct PlansSheet: View {
         defer { restoring = false }
         do {
             try await store.restore()
-            if store.plan == .free {
+            if store.appStorePlan == .free {
                 model.show("No active plan found for this Apple ID.")
             } else {
-                model.show("Restored \(store.plan.name).")
+                model.show("Restored \(store.appStorePlan.name).")
                 dismiss()
             }
         } catch {
@@ -333,7 +333,7 @@ struct PlanSettingsPage: View {
                             .padding(.top, 4)
                     }
                     if let renews = store.renews, store.plan != .free {
-                        Text("\(store.willRenew ? "Renews" : "Ends") \(renews.formatted(date: .abbreviated, time: .omitted))")
+                        Text("\(store.willRenew ? "Renews" : "Ends") \(renews.formatted(date: .abbreviated, time: .omitted))\(store.fromWeb ? ". Bought on the web; renew it there." : "")")
                             .font(Typeface.text(12.5)).foregroundStyle(Palette.inkSoft)
                     }
                 }
@@ -347,7 +347,7 @@ struct PlanSettingsPage: View {
                     }
                     .buttonStyle(.primary)
                     HStack {
-                        if store.plan != .free {
+                        if store.appStorePlan != .free {
                             Button("Manage subscription") { manage = true }
                         }
                         Spacer()
@@ -357,7 +357,7 @@ struct PlanSettingsPage: View {
                                 defer { restoring = false }
                                 do {
                                     try await store.restore()
-                                    model.show(store.plan == .free ? "No active plan found for this Apple ID." : "Restored \(store.plan.name).")
+                                    model.show(store.appStorePlan == .free ? "No active plan found for this Apple ID." : "Restored \(store.appStorePlan.name).")
                                 } catch {
                                     model.show("Couldn't reach the App Store. Try again.")
                                 }
