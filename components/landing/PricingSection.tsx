@@ -102,7 +102,7 @@ export function PricingSection({ label }: { label: React.ReactNode }) {
         <div data-reveal className="mt-8 grid gap-6 sm:grid-cols-[1fr_auto] sm:items-center">
           <ul className="space-y-2 text-sm text-ink-soft">
             {[
-              "One plan for the web and the iPhone app. Buy it on either, it works on both.",
+              "Every feature in every plan. Plans only change how many records you keep in the cloud.",
               "On the web: UPI, cards or netbanking through Razorpay, 30 days per payment, no auto-renewal.",
               "On iPhone: billed monthly by Apple. Cancel any time in your Apple ID settings.",
             ].map((t) => (

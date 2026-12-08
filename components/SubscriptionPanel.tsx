@@ -42,8 +42,7 @@ function Meter({ used, limit }: { used: number; limit: number }) {
 
 /**
  * Everything about the plan in one block: what the person is on and how full it is, Basic and Pro with Razorpay
- * Checkout, and the promo code field. The plan itself lives in RevenueCat, so one bought in the iPhone app shows
- * here too. Lives in Settings > Billing, and in the sheet that opens when an account runs out of room. `onDone`
+ * Checkout, and the promo code field. The plan comes from /api/billing/plan (Firestore). Lives in Settings > Billing, and in the sheet that opens when an account runs out of room. `onDone`
  * runs after a payment or code goes through.
  */
 export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: string) => void; onDone?: () => void }) {
@@ -208,7 +207,7 @@ export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: stri
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 Pay {formatInr(chosen.paise)} with Razorpay
               </button>
-              <p className="mt-2 text-center text-xs text-ink-soft">UPI, cards and netbanking. One payment for {chosen.days} days, no auto-renewal. Works in the iPhone app too.</p>
+              <p className="mt-2 text-center text-xs text-ink-soft">UPI, cards and netbanking. One payment for {chosen.days} days, no auto-renewal.</p>
             </div>
           </>
         )}
