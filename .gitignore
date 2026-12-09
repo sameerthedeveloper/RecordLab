@@ -17,5 +17,7 @@ firebase.json
 mobile/
 record-lab-video-kit.zip
 src/
+# ...but the Android app keeps its sources in android/app/src.
+!/android/app/src/
 video-kit/
 video/

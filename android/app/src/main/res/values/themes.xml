@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="slate">#FF223642</color>
+    <color name="canvas">#FFEFEDE7</color>
+    <style name="Theme.RecordLab" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <!-- The system splash is plain slate, so the animated splash takes over without a flash. -->
+    <style name="Theme.RecordLab.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/slate</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="postSplashScreenTheme">@style/Theme.RecordLab</item>
+    </style>
+</resources>
