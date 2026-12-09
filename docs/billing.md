@@ -5,7 +5,7 @@
 - **Firestore holds the web plan.** `subscriptions/<uid>` (written only by the server) is the source of truth: `ends.basic` / `ends.pro` per plan, plus `plan` / `expiresAt` for the best one running. `/api/billing/plan` reads it.
   - Web: one-time Razorpay payment of ₹50 (Basic) or ₹100 (Pro) for 30 days. Paying again adds 30 days to the end.
   - **RevenueCat is analytics only.** After a payment or promo code the server copies the grant to RevenueCat (entitlement on the Firebase uid) if `REVENUECAT_SECRET_KEY` is set. A failed copy is logged and never blocks the payment.
-  - iPhone app: subscriptions bought through Apple stay in RevenueCat (`ios/RecordLab/Services/SubscriptionStore.swift`); the web does not read them. The app also listens to `subscriptions/<uid>`, so a web plan works there too; the better of the two plans wins.
+  - iPhone app: plans are bought on the website (the paywall's button opens `/editor?plans=1`); there is no in-app purchase. Subscriptions already bought through Apple stay in RevenueCat (`ios/RecordLab/Services/SubscriptionStore.swift`); the web does not read them. The app also listens to `subscriptions/<uid>`, so a web plan works there too; the better of the two plans wins.
 - Limits and prices are fixed in `lib/billingShared.ts` (web) and `SubscriptionStore.Plan` (iOS). Keep them in step with App Store Connect.
 - Admin > Billing has one switch, **Charge for plans on the web** (stored at `config/billing`, on when missing). Off: the web is free and unlimited.
 - The web limit is checked in the browser (`assertCanCreateRecord` in `lib/billing.ts`), because Firestore rules cannot count documents. It asks `/api/billing/plan`.

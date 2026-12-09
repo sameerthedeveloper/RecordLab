@@ -1,21 +1,18 @@
-import RevenueCat
 import StoreKit
 import SwiftUI
 
 /// The paywall, in the app's own look: graph paper, serif headings, two plan cards drawn as stacks of
-/// record sheets. Prices and purchases come from RevenueCat's current offering. Shown when an account is
-/// out of room (with the reason on top), and from Settings > Plan.
+/// record sheets. Plans are bought on the website, so the button opens it. Shown when an account is out of
+/// room (with the reason on top), and from Settings > Plan.
 struct PlansSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(SubscriptionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     /// Why it opened ("You've used all 15 free records.").
     var reason: String?
 
     @State private var choice: SubscriptionStore.Plan = .pro
-    @State private var buying = false
-    @State private var restoring = false
-    @State private var loadFailed = false
 
     private var used: Int { model.documents?.count ?? 0 }
 
@@ -25,9 +22,9 @@ struct PlansSheet: View {
                 header
                 VStack(spacing: 12) {
                     PlanCard(plan: .basic, title: "Basic", detail: "Up to \(SubscriptionStore.Plan.basic.limit ?? 0) records",
-                             sheets: 2, price: price(.basic), current: store.plan == .basic, selected: choice == .basic) { choice = .basic }
+                             sheets: 2, price: SubscriptionStore.Plan.basic.webPrice, current: store.plan == .basic, selected: choice == .basic) { choice = .basic }
                     PlanCard(plan: .pro, title: "Pro", detail: "Unlimited records",
-                             sheets: 4, price: price(.pro), current: store.plan == .pro, selected: choice == .pro) { choice = .pro }
+                             sheets: 4, price: SubscriptionStore.Plan.pro.webPrice, current: store.plan == .pro, selected: choice == .pro) { choice = .pro }
                 }
                 .padding(.top, 22)
 
@@ -58,13 +55,6 @@ struct PlansSheet: View {
             .accessibilityLabel("Close")
         }
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(buying)
-        .task {
-            if store.offering == nil {
-                await store.load()
-                loadFailed = store.offering == nil
-            }
-        }
     }
 
     // MARK: Parts
@@ -103,34 +93,23 @@ struct PlansSheet: View {
 
     private var footer: some View {
         VStack(spacing: 10) {
-            if loadFailed {
-                Button("Couldn't load plans. Try again") {
-                    Task { await store.load(); loadFailed = store.offering == nil }
-                }
-                .font(Typeface.text(13, weight: .semibold))
-                .foregroundStyle(Palette.danger)
-            }
-            Button { Task { await buy() } } label: {
-                Group {
-                    if buying { ProgressView().tint(.white) } else { Text(buyLabel) }
-                }
-                .font(Typeface.text(16, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 50)
+            Button { openURL(SubscriptionStore.plansURL) } label: {
+                Text(store.plan == choice ? "You're on \(choice.name)" : "Subscribe on the website")
+                    .font(Typeface.text(16, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 50)
             }
             .buttonStyle(.primary)
-            .disabled(buying || store.package(choice) == nil || store.plan == choice)
+            .disabled(store.plan == choice)
 
-            Text("Renews every month until you cancel. Cancel any time in Settings › Apple ID › Subscriptions, at least a day before it renews.")
+            Text("Opens recordlab.cogniheim.com. Sign in with the same account and pay with UPI, cards or netbanking. One payment covers 30 days, with no auto-renewal. Your plan then shows up here.")
                 .font(Typeface.text(11))
                 .foregroundStyle(Palette.inkSoft.opacity(0.8))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 18) {
-                Button(restoring ? "Restoring…" : "Restore purchases") { Task { await restore() } }
-                    .disabled(restoring || buying)
-                Link("Terms", destination: URL(string: "https://record-lab.vercel.app/terms")!)
-                Link("Privacy", destination: URL(string: "https://record-lab.vercel.app/privacy")!)
+                Link("Terms", destination: URL(string: "https://recordlab.cogniheim.com/terms")!)
+                Link("Privacy", destination: URL(string: "https://recordlab.cogniheim.com/privacy")!)
             }
             .font(Typeface.text(12.5, weight: .semibold))
             .foregroundStyle(Palette.accent)
@@ -141,49 +120,6 @@ struct PlansSheet: View {
         .background(alignment: .top) {
             Palette.paper.ignoresSafeArea()
                 .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
-        }
-    }
-
-    private var buyLabel: String {
-        if store.plan == choice { return "You're on \(choice.name)" }
-        guard let p = store.package(choice) else { return "Loading plans…" }
-        let verb = store.plan == .free ? "Subscribe" : choice > store.plan ? "Upgrade" : "Switch"
-        return "\(verb) for \(p.storeProduct.localizedPriceString)/month"
-    }
-
-    private func price(_ plan: SubscriptionStore.Plan) -> String? {
-        store.package(plan).map { $0.storeProduct.localizedPriceString }
-    }
-
-    // MARK: Actions
-
-    private func buy() async {
-        guard let package = store.package(choice) else { return }
-        buying = true
-        defer { buying = false }
-        do {
-            if try await store.purchase(package) {
-                model.show("You're on \(store.plan.name). Thanks!")
-                dismiss()
-            }
-        } catch {
-            model.show("The purchase didn't go through. You weren't charged.")
-        }
-    }
-
-    private func restore() async {
-        restoring = true
-        defer { restoring = false }
-        do {
-            try await store.restore()
-            if store.appStorePlan == .free {
-                model.show("No active plan found for this Apple ID.")
-            } else {
-                model.show("Restored \(store.appStorePlan.name).")
-                dismiss()
-            }
-        } catch {
-            model.show("Couldn't reach the App Store. Try again.")
         }
     }
 }
@@ -221,7 +157,7 @@ private struct PlanCard: View {
                 VStack(alignment: .trailing, spacing: 0) {
                     if let price {
                         Text(price).font(Typeface.text(17, weight: .bold)).foregroundStyle(Palette.ink)
-                        Text("a month").font(Typeface.text(11.5)).foregroundStyle(Palette.inkSoft)
+                        Text("for 30 days").font(Typeface.text(11.5)).foregroundStyle(Palette.inkSoft)
                     } else {
                         ProgressView()
                     }
@@ -338,7 +274,7 @@ struct PlanSettingsPage: View {
                     }
                 }
             }
-            Block("Plans", hint: "Billed monthly by Apple. Cancel any time in your Apple ID settings; your records stay.") {
+            Block("Plans", hint: "Bought on the website: one payment covers 30 days, no auto-renewal. Your records stay if a plan ends.") {
                 VStack(spacing: 10) {
                     planRow(.basic, detail: "Up to \(SubscriptionStore.Plan.basic.limit ?? 0) records")
                     planRow(.pro, detail: "Unlimited records")
@@ -388,7 +324,7 @@ struct PlanSettingsPage: View {
                 Text(detail).font(Typeface.text(12.5)).foregroundStyle(Palette.inkSoft)
             }
             Spacer()
-            Text(on ? "Current" : (store.package(plan).map { "\($0.localizedPriceString)/month" } ?? (plan == .pro ? "₹100/month" : "₹50/month")))
+            Text(on ? "Current" : "\(plan.webPrice) for 30 days")
                 .font(Typeface.text(13, weight: .semibold))
                 .foregroundStyle(on ? Palette.accent : Palette.ink)
         }
