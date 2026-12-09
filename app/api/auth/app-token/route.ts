@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminAuth } from "@/lib/server/firebaseAdmin";
+import { createCustomToken } from "@/lib/server/customToken";
 import { verifyUser } from "@/lib/server/userAuth";
 
 export const runtime = "nodejs";
@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const user = await verifyUser(request);
   if (!user) return NextResponse.json({ error: "sign_in" }, { status: 401 });
-  const auth = getAdminAuth();
-  if (!auth) return NextResponse.json({ error: "not_configured" }, { status: 501 });
   try {
-    return NextResponse.json({ token: await auth.createCustomToken(user.uid) }, { headers: { "Cache-Control": "no-store" } });
+    const token = createCustomToken(user.uid);
+    if (!token) return NextResponse.json({ error: "not_configured" }, { status: 501 });
+    return NextResponse.json({ token }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("Custom token failed:", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "failed" }, { status: 500 });
