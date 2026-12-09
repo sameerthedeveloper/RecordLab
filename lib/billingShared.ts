@@ -66,6 +66,12 @@ export interface BillingConfig {
 
 export const DEFAULT_BILLING_CONFIG: BillingConfig = { enabled: true };
 
+/** A lifetime plan ends here: the last moment Firestore can store, shown as "Lifetime" everywhere. */
+export const LIFETIME_END = new Date(Date.UTC(9999, 11, 31));
+
+/** True for a plan that never ends (its end date is centuries away). */
+export const isLifetime = (end: Date | null | undefined): boolean => !!end && end.getUTCFullYear() >= 2100;
+
 export const formatInr = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 /** Anything stored (or sent) becomes a safe config: unknown values fall back to the defaults. */

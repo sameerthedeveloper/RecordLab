@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { DEFAULT_BILLING_CONFIG, PLANS, planInfo, rank, sanitizeBillingConfig, type BillingConfig, type PlanId, type Subscription } from "../billingShared";
+import { DEFAULT_BILLING_CONFIG, LIFETIME_END, PLANS, planInfo, rank, sanitizeBillingConfig, type BillingConfig, type PlanId, type Subscription } from "../billingShared";
 import { getAdminDb } from "./firebaseAdmin";
 import { fetchOrder, type RazorpayOrder } from "./razorpay";
 import { grantPlan, revenueCatConfigured } from "./revenuecat";
@@ -56,23 +56,24 @@ export async function readSubscription(uid: string): Promise<Subscription | null
 async function mirrorToRevenueCat(uid: string, plan: PlanId, expiresAt: Date): Promise<void> {
   if (!revenueCatConfigured()) return;
   try {
-    await grantPlan(uid, plan, expiresAt);
+    // RevenueCat takes ordinary dates: a lifetime plan is copied as "until 2100".
+    await grantPlan(uid, plan, new Date(Math.min(expiresAt.getTime(), Date.UTC(2100, 0, 1))));
   } catch (e) {
     console.warn("RevenueCat mirror skipped:", e instanceof Error ? e.message : e);
   }
 }
 
 /**
- * Adds `days` of `plan`: from its current end if still running, else from now (renewals stack, never overlap).
- * Writes subscriptions/<uid> (the source of truth), then mirrors to RevenueCat.
+ * Adds `days` of `plan` (null: for life): from its current end if still running, else from now (renewals stack, never
+ * overlap). Writes subscriptions/<uid> (the source of truth), then mirrors to RevenueCat.
  */
-async function extendPlan(uid: string, plan: PlanId, days: number, extra: Record<string, unknown>): Promise<Date> {
+async function extendPlan(uid: string, plan: PlanId, days: number | null, extra: Record<string, unknown>): Promise<Date> {
   const db = getAdminDb();
   if (!db) throw new Error("admin_sdk_missing");
   const ends = await planEnds(uid);
   const current = ends[plan];
   const from = current && current.getTime() > Date.now() ? current : new Date();
-  const expiresAt = new Date(Math.min(from.getTime() + days * 86_400_000, 8.64e15));
+  const expiresAt = days === null ? LIFETIME_END : new Date(Math.min(from.getTime() + days * 86_400_000, LIFETIME_END.getTime()));
   ends[plan] = expiresAt;
   const best = bestRunning(ends) ?? { plan, expiresAt };
   const endsTs: Record<string, Timestamp> = {};
@@ -167,7 +168,7 @@ export async function redeemPromo(code: string, uid: string, email: string | nul
     if ((d.codeExpiresAt as Timestamp).toDate().getTime() < Date.now()) throw new Error("expired");
     if (!email || String(d.email).toLowerCase() !== email.toLowerCase()) throw new Error("wrong_email");
     tx.update(codeRef, { redeemedAt: FieldValue.serverTimestamp(), redeemedBy: uid });
-    return Number(d.days);
+    return d.lifetime === true ? null : Number(d.days);
   });
   try {
     const expiresAt = await extendPlan(uid, "pro", days, { source: "promo", lastPromoCode: code });

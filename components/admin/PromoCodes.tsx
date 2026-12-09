@@ -8,6 +8,7 @@ import { useAdmin } from "./AdminProvider";
 import { Card, Empty } from "./ui";
 
 const LENGTHS = [
+  { days: 0, label: "Lifetime" },
   { days: 7, label: "1 week" },
   { days: 30, label: "1 month" },
   { days: 90, label: "3 months" },
@@ -30,7 +31,7 @@ export function PromoCodes() {
   const [rows, setRows] = useState<PromoRow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [email, setEmail] = useState("");
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(30); // 0 = lifetime
   const [validDays, setValidDays] = useState(14);
   const [note, setNote] = useState("");
   const [send, setSend] = useState(true);
@@ -58,7 +59,7 @@ export function PromoCodes() {
     setError("");
     setMade(null);
     try {
-      const r = await createPromo({ email, days, validDays, note, send });
+      const r = await createPromo({ email, days, lifetime: days === 0, validDays, note, send });
       setMade({ ...r, email: email.trim().toLowerCase() });
       setEmail("");
       setNote("");
@@ -104,7 +105,7 @@ export function PromoCodes() {
       <div className="space-y-5 px-5 pb-6 pt-4 sm:px-6">
         <form onSubmit={(e) => void create(e)} className="space-y-3">
           <p className="text-xs leading-relaxed text-ink-soft">
-            Give one person free Pro. The code works only when they are signed in with this email, and only until the redeem-by date. It adds to any Pro they already have.
+            Give one person free Pro, for a set time or for life. The code works only when they are signed in with this email, and only until the redeem-by date. A timed code adds to any Pro they already have. Lifetime Pro can only be given here; it is not for sale.
           </p>
           <div className="grid gap-3 sm:grid-cols-[1.6fr_1fr_1fr]">
             <label className="block">
@@ -116,7 +117,7 @@ export function PromoCodes() {
               <select className={input} value={days} onChange={(e) => setDays(Number(e.target.value))}>
                 {LENGTHS.map((l) => (
                   <option key={l.days} value={l.days}>
-                    {l.label} ({l.days} days)
+                    {l.days === 0 ? "Lifetime (never ends)" : `${l.label} (${l.days} days)`}
                   </option>
                 ))}
               </select>
@@ -186,7 +187,7 @@ export function PromoCodes() {
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="truncate text-[13px] font-semibold text-ink">{r.email}</p>
                     <p className="truncate text-xs text-ink-soft">
-                      <span className="font-mono">{r.code}</span> · {r.days} days of Pro ·{" "}
+                      <span className="font-mono">{r.code}</span> · {r.lifetime ? "Lifetime Pro" : `${r.days} days of Pro`} ·{" "}
                       {s === "used" ? `used ${fmtDate(r.redeemedAt)}${user ? ` by ${user.displayName || user.email}` : ""}` : `redeem by ${fmtDate(r.codeExpiresAt)}`}
                     </p>
                   </div>

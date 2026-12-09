@@ -18,20 +18,21 @@ interface Body {
   action?: unknown;
   email?: unknown;
   days?: unknown;
+  lifetime?: unknown;
   validDays?: unknown;
   note?: unknown;
   send?: unknown;
   code?: unknown;
 }
 
-async function mailCode(input: { email: string; code: string; days: number; codeExpiresAt: Date; note: string }): Promise<string | null> {
+async function mailCode(input: { email: string; code: string; days: number; lifetime: boolean; codeExpiresAt: Date; note: string }): Promise<string | null> {
   const cfg = mailConfig();
   if (!cfg) return "Mail isn't set up yet (see docs/admin-mail.md). Copy the code and send it yourself.";
   const text = [
     "Hi,",
     input.note,
     `Your Record Lab Pro code: ${input.code}`,
-    `It gives you ${input.days} days of Pro: unlimited cloud records. Use it before ${fmt(input.codeExpiresAt)}.`,
+    `It gives you ${input.lifetime ? "Pro for life" : `${input.days} days of Pro`}: unlimited cloud records. Use it before ${fmt(input.codeExpiresAt)}.`,
     `To redeem: sign in to Record Lab with this email address (${input.email}), open Settings, choose Billing, and enter the code under "Have a promo code?".`,
   ]
     .filter(Boolean)
@@ -70,16 +71,17 @@ export async function POST(request: Request) {
       await ref.delete();
       return NextResponse.json({ ok: true });
     }
-    const mailError = await mailCode({ email: d.email, code, days: d.days, codeExpiresAt: (d.codeExpiresAt as Timestamp).toDate(), note: String(d.note ?? "") });
+    const mailError = await mailCode({ email: d.email, code, days: d.days, lifetime: d.lifetime === true, codeExpiresAt: (d.codeExpiresAt as Timestamp).toDate(), note: String(d.note ?? "") });
     return NextResponse.json({ ok: !mailError, mailError });
   }
 
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
-  const days = Math.round(Number(b.days));
+  const lifetime = b.lifetime === true;
+  const days = lifetime ? 0 : Math.round(Number(b.days));
   const validDays = Math.round(Number(b.validDays));
   const note = typeof b.note === "string" ? b.note.trim().slice(0, 500) : "";
   if (!EMAIL.test(email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
-  if (!Number.isFinite(days) || days < 1 || days > 3650) return NextResponse.json({ error: "Pro length must be 1 to 3650 days." }, { status: 400 });
+  if (!lifetime && (!Number.isFinite(days) || days < 1 || days > 3650)) return NextResponse.json({ error: "Pro length must be 1 to 3650 days." }, { status: 400 });
   if (!Number.isFinite(validDays) || validDays < 1 || validDays > 365) return NextResponse.json({ error: "Redeem-by must be 1 to 365 days from now." }, { status: 400 });
 
   const codeExpiresAt = new Date(Date.now() + validDays * 86_400_000);
@@ -87,7 +89,7 @@ export async function POST(request: Request) {
   for (let i = 0; i < 5 && !code; i++) {
     const candidate = newCode();
     try {
-      await db.doc(`promoCodes/${candidate}`).create({ email, days, note, codeExpiresAt: Timestamp.fromDate(codeExpiresAt), createdBy: admin.uid, createdAt: FieldValue.serverTimestamp(), redeemedAt: null, redeemedBy: null });
+      await db.doc(`promoCodes/${candidate}`).create({ email, days, lifetime, note, codeExpiresAt: Timestamp.fromDate(codeExpiresAt), createdBy: admin.uid, createdAt: FieldValue.serverTimestamp(), redeemedAt: null, redeemedBy: null });
       code = candidate;
     } catch {
       /* the code already exists (vanishingly rare): draw another */
@@ -95,6 +97,6 @@ export async function POST(request: Request) {
   }
   if (!code) return NextResponse.json({ error: "Couldn't make a code. Try again." }, { status: 500 });
 
-  const mailError = b.send === false ? null : await mailCode({ email, code, days, codeExpiresAt, note });
+  const mailError = b.send === false ? null : await mailCode({ email, code, days, lifetime, codeExpiresAt, note });
   return NextResponse.json({ code, mailed: b.send !== false && !mailError, mailError });
 }

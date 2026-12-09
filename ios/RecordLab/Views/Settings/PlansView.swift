@@ -276,7 +276,9 @@ struct PlanSettingsPage: View {
                             .padding(.top, 4)
                     }
                     if let renews = store.renews, store.plan != .free {
-                        Text("\(store.willRenew ? "Renews" : "Ends") \(renews.formatted(date: .abbreviated, time: .omitted))\(store.fromWeb ? ". Bought on the web; renew it there." : "")")
+                        Text(renews.isLifetime
+                            ? "Lifetime. It never ends."
+                            : "\(store.willRenew ? "Renews" : "Ends") \(renews.formatted(date: .abbreviated, time: .omitted))\(store.fromWeb ? ". Bought on the web; renew it there." : "")")
                             .font(Typeface.text(12.5)).foregroundStyle(Palette.inkSoft)
                     }
                 }

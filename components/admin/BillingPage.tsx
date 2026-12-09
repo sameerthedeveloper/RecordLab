@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, Timestamp } from "firebase/firestore";
 import { Check, CircleAlert, Loader2, Wallet } from "lucide-react";
 import { saveBillingConfig, useBillingConfig } from "@/lib/billing";
-import { DEFAULT_BILLING_CONFIG, FREE_LIMIT, formatInr, PLANS, type BillingConfig } from "@/lib/billingShared";
+import { DEFAULT_BILLING_CONFIG, FREE_LIMIT, formatInr, isLifetime, PLANS, type BillingConfig } from "@/lib/billingShared";
 import { fmtDate } from "@/lib/adminFormat";
 import { getDb, getFirebaseAuth } from "@/lib/firebaseConfig";
 import { useAdmin } from "./AdminProvider";
@@ -209,7 +209,7 @@ export function BillingPage() {
                 <p className="shrink-0 text-right text-xs text-ink-soft">
                   {PLANS.find((p) => p.id === s.plan)?.name ?? s.plan}
                   <br />
-                  until {fmtDate(s.expiresAt)}
+                  {isLifetime(s.expiresAt) ? "for life" : `until ${fmtDate(s.expiresAt)}`}
                 </p>
               </li>
             ))}

@@ -79,7 +79,7 @@ struct PromoCodeField: View {
         defer { working = false }
         do {
             let r = try await PlanWeb.redeem(code: code)
-            let message = "\(r.plan.name) is on until \(r.until.formatted(date: .abbreviated, time: .omitted))."
+            let message = r.until.isLifetime ? "\(r.plan.name) is yours for life." : "\(r.plan.name) is on until \(r.until.formatted(date: .abbreviated, time: .omitted))."
             result = .success(message)
             model.show("Code accepted. \(message)")
             code = ""

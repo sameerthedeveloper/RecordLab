@@ -33,6 +33,8 @@ export interface PromoRow {
   code: string;
   email: string;
   days: number;
+  /** Pro for life (an admin gift; there is no way to buy it). */
+  lifetime: boolean;
   note: string;
   codeExpiresAt: Date | null;
   createdAt: Date | null;
@@ -50,6 +52,7 @@ export async function loadPromos(): Promise<PromoRow[]> {
       code: d.id,
       email: String(x.email ?? ""),
       days: Number(x.days ?? 0),
+      lifetime: x.lifetime === true,
       note: String(x.note ?? ""),
       codeExpiresAt: date(x.codeExpiresAt),
       createdAt: date(x.createdAt),
@@ -59,7 +62,7 @@ export async function loadPromos(): Promise<PromoRow[]> {
   });
 }
 
-export async function createPromo(input: { email: string; days: number; validDays: number; note: string; send: boolean }): Promise<{ code: string; mailed: boolean; mailError: string | null }> {
+export async function createPromo(input: { email: string; days: number; lifetime?: boolean; validDays: number; note: string; send: boolean }): Promise<{ code: string; mailed: boolean; mailError: string | null }> {
   const r = await authedPost("/api/admin/promo", input);
   if (r.error || typeof r.code !== "string") throw new Error(r.error ?? "Couldn't make the code.");
   return { code: r.code, mailed: r.mailed === true, mailError: typeof r.mailError === "string" ? r.mailError : null };

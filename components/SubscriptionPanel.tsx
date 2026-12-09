@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Infinity as InfinityIcon, Loader2, Smartphone, Ticket } from "lucide-react";
 import { useAuthUser } from "@/lib/authService";
 import { CHECKOUT_MESSAGES, countRecords, loadPlan, startCheckout, usePlan } from "@/lib/billing";
-import { FREE_LIMIT, formatInr, levelName, limitOf, PLANS, rank, type PlanId, type PlanLevel } from "@/lib/billingShared";
+import { FREE_LIMIT, formatInr, isLifetime, levelName, limitOf, PLANS, rank, type PlanId, type PlanLevel } from "@/lib/billingShared";
 import { PROMO_ERRORS, redeemPromoCode } from "@/lib/promo";
 
 export const fmtDay = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -76,7 +76,7 @@ export function SubscriptionPanel({ onToast, onDone, initialPlan }: { onToast: (
     try {
       const until = await redeemPromoCode(code);
       void loadPlan(true);
-      onToast(`Code accepted. Pro is on until ${fmtDay(until)}.`);
+      onToast(isLifetime(until) ? "Code accepted. Pro is yours for life." : `Code accepted. Pro is on until ${fmtDay(until)}.`);
       setCode("");
       onDone?.();
     } catch (err) {
@@ -133,7 +133,9 @@ export function SubscriptionPanel({ onToast, onDone, initialPlan }: { onToast: (
                 <small>{limit === null ? "UNLIMITED" : `${limit} RECORDS`}</small>
               </span>
               <p className="text-sm text-ink">
-                {sub.expiresAt ? (
+                {isLifetime(sub.expiresAt) ? (
+                  <strong className="font-semibold">Lifetime</strong>
+                ) : sub.expiresAt ? (
                   <>
                     {sub.store === "app_store" ? "Renews" : "Active until"} <strong className="font-semibold">{fmtDay(sub.expiresAt)}</strong>
                   </>

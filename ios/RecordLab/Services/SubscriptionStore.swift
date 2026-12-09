@@ -13,6 +13,11 @@ import SwiftUI
 ///
 /// Plans bought on the web (Razorpay) live in Firestore at `subscriptions/<uid>`, written only by the server.
 /// The app listens to that document too; the better of the App Store plan and the web plan wins.
+extension Date {
+    /// A plan that never ends (an admin-gifted lifetime code): its end date is centuries away.
+    var isLifetime: Bool { Calendar(identifier: .gregorian).component(.year, from: self) >= 2100 }
+}
+
 @MainActor
 @Observable
 final class SubscriptionStore {
