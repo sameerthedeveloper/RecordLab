@@ -45,12 +45,12 @@ function Meter({ used, limit }: { used: number; limit: number }) {
  * Checkout, and the promo code field. The plan comes from /api/billing/plan (Firestore). Lives in Settings > Billing, and in the sheet that opens when an account runs out of room. `onDone`
  * runs after a payment or code goes through.
  */
-export function SubscriptionPanel({ onToast, onDone }: { onToast: (message: string) => void; onDone?: () => void }) {
+export function SubscriptionPanel({ onToast, onDone, initialPlan }: { onToast: (message: string) => void; onDone?: () => void; initialPlan?: PlanId }) {
   const user = useAuthUser();
   const status = usePlan();
   const sub = status?.sub ?? null;
   const level: PlanLevel = sub?.plan ?? "free";
-  const [plan, setPlan] = useState<PlanId>("pro");
+  const [plan, setPlan] = useState<PlanId>(initialPlan ?? "pro");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [used, setUsed] = useState<number | null>(null);

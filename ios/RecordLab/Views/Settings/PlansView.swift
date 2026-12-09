@@ -2,17 +2,17 @@ import StoreKit
 import SwiftUI
 
 /// The paywall, in the app's own look: graph paper, serif headings, two plan cards drawn as stacks of
-/// record sheets. Plans are bought on the website, so the button opens it. Shown when an account is out of
-/// room (with the reason on top), and from Settings > Plan.
+/// record sheets. Plans are bought on the website's plan page, shown in a sheet inside the app. Shown when an
+/// account is out of room (with the reason on top), and from Settings > Plan.
 struct PlansSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(SubscriptionStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     /// Why it opened ("You've used all 15 free records.").
     var reason: String?
 
     @State private var choice: SubscriptionStore.Plan = .pro
+    @State private var showWeb = false
 
     private var used: Int { model.documents?.count ?? 0 }
 
@@ -28,6 +28,10 @@ struct PlansSheet: View {
                 }
                 .padding(.top, 22)
 
+                PromoCodeField { dismiss() }
+                    .padding(.top, 22)
+                    .padding(.horizontal, 4)
+
                 Text("Every plan keeps PDF, print, share links and the AI assistant. A plan only changes how many records you can save. Records you already have are never removed.")
                     .font(Typeface.text(13))
                     .foregroundStyle(Palette.inkSoft)
@@ -41,6 +45,9 @@ struct PlansSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .background { GraphPaper().ignoresSafeArea() }
         .safeAreaInset(edge: .bottom) { footer }
+        .sheet(isPresented: $showWeb, onDismiss: { if store.plan >= choice, store.plan != .free { dismiss() } }) {
+            PlansWebSheet(plan: choice)
+        }
         .overlay(alignment: .topTrailing) {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
@@ -93,15 +100,15 @@ struct PlansSheet: View {
 
     private var footer: some View {
         VStack(spacing: 10) {
-            Button { openURL(SubscriptionStore.plansURL) } label: {
-                Text(store.plan == choice ? "You're on \(choice.name)" : "Subscribe on the website")
+            Button { showWeb = true } label: {
+                Text(store.plan == choice ? "You're on \(choice.name)" : "Continue with \(choice.name)")
                     .font(Typeface.text(16, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 50)
             }
             .buttonStyle(.primary)
             .disabled(store.plan == choice)
 
-            Text("Opens recordlab.cogniheim.com. Sign in with the same account and pay with UPI, cards or netbanking. One payment covers 30 days, with no auto-renewal. Your plan then shows up here.")
+            Text("You pay on a secure Record Lab page inside the app, with UPI, cards or netbanking. One payment covers 30 days, with no auto-renewal. Your plan then shows up here.")
                 .font(Typeface.text(11))
                 .foregroundStyle(Palette.inkSoft.opacity(0.8))
                 .multilineTextAlignment(.center)
@@ -274,6 +281,7 @@ struct PlanSettingsPage: View {
                     }
                 }
             }
+            Block("Promo code") { PromoCodeField() }
             Block("Plans", hint: "Bought on the website: one payment covers 30 days, no auto-renewal. Your records stay if a plan ends.") {
                 VStack(spacing: 10) {
                     planRow(.basic, detail: "Up to \(SubscriptionStore.Plan.basic.limit ?? 0) records")

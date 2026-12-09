@@ -1,4 +1,5 @@
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
+import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 
 /**
@@ -30,4 +31,10 @@ export function getAdminDb(): Firestore | null {
     app = getApps()[0] ?? initializeApp({ credential: cert(c) });
   }
   return getFirestore(app);
+}
+
+/** The server's Firebase Auth, or null when FIREBASE_SERVICE_ACCOUNT is missing or unreadable. */
+export function getAdminAuth(): Auth | null {
+  if (!getAdminDb()) return null;
+  return getAuth(app!);
 }
